@@ -10,11 +10,12 @@ FetchContent_Declare(JUCE
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_plugin(NOCTURNE_EQ
-    COMPANY_NAME "NOCTURNE"
-    BUNDLE_ID "com.nocturne.audio.eq"
-    PLUGIN_MANUFACTURER_CODE Nctn
+    COMPANY_NAME "NOCTURNE FX"
+    BUNDLE_ID "com.offthecuffreviews.nocturneeq"
+    PLUGIN_MANUFACTURER_CODE OTCF
     PLUGIN_CODE Nqeq
     PRODUCT_NAME "NOCTURNE EQ"
+    VST3_CATEGORIES Fx EQ Stereo
     FORMATS AU VST3
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE

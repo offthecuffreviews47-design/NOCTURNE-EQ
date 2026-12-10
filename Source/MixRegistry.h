@@ -9,7 +9,7 @@ class NocturneMixRegistry final
 {
 public:
     static constexpr int maxInstances = 16;
-    static constexpr int spectrumBins = 512;
+    static constexpr int spectrumBins = 1024;
 
     struct Handle { int slot = -1; std::uint32_t id = 0; };
 

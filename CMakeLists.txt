@@ -30,6 +30,8 @@ juce_generate_juce_header(NOCTURNE_EQ)
 target_sources(NOCTURNE_EQ PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h
+    Source/PluginEditor.cpp
+    Source/PluginEditor.h
 )
 
 target_compile_features(NOCTURNE_EQ PRIVATE cxx_std_17)

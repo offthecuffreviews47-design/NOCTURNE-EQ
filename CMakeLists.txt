@@ -25,6 +25,8 @@ juce_add_plugin(NOCTURNE_EQ
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
 
+juce_add_binary_data(NOCTURNEBranding SOURCES Assets/logo2.png)
+
 juce_generate_juce_header(NOCTURNE_EQ)
 
 target_sources(NOCTURNE_EQ PRIVATE
@@ -43,6 +45,7 @@ target_compile_definitions(NOCTURNE_EQ PUBLIC
 target_link_libraries(NOCTURNE_EQ PRIVATE
     juce::juce_audio_utils
     juce::juce_dsp
+    NOCTURNEBranding
     PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags

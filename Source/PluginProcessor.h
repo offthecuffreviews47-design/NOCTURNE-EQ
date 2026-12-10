@@ -30,6 +30,9 @@ public:
     void setStateInformation(const void*, int) override;
     juce::AudioProcessorValueTreeState parameters;
     float getSpectrumBin(int index) const noexcept { return spectrum[static_cast<size_t>(juce::jlimit(0, analyserBins - 1, index))].load(std::memory_order_relaxed); }
+    float getResponseDbAt(float frequencyHz) const noexcept;
+    std::atomic<float>* globalBypass = nullptr;
+    std::atomic<float>* outputGainDb = nullptr;
 private:
     struct Coefficients { float b0=1, b1=0, b2=0, a1=0, a2=0; };
     struct ChannelState {

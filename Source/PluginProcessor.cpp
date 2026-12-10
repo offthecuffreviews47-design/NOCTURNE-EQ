@@ -64,8 +64,8 @@ void NocturneEQAudioProcessor::updateBand(Band& b)noexcept{
   b.lastFrequency=f;b.lastGain=g;b.lastQ=qv;b.lastType=t;b.wasEnabled=true;
  }
 }
-void NocturneEQAudioProcessor::pushAnalyserSamples(const float* data,int n)noexcept{
- for(int i=0;i<n;++i){ analysisFifo[(size_t)analysisFifoIndex++]=data[i]; if(analysisFifoIndex==2048){ performAnalysis(); analysisFifoIndex=0; } }
+void NocturneEQAudioProcessor::pushAnalyserSamples(const float* left,const float* right,int n)noexcept{
+ for(int i=0;i<n;++i){ const float sample=right!=nullptr?0.5f*(left[i]+right[i]):left[i]; analysisFifo[(size_t)analysisFifoIndex++]=sample; if(analysisFifoIndex==2048){ performAnalysis(); analysisFifoIndex=0; } }
 }
 void NocturneEQAudioProcessor::performAnalysis()noexcept{
  std::copy(analysisFifo.begin(),analysisFifo.end(),fftBuffer.begin()); window.multiplyWithWindowingTable(fftBuffer.data(),2048); fft.performFrequencyOnlyForwardTransform(fftBuffer.data());
@@ -96,7 +96,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  for(int c=getTotalNumInputChannels();c<getTotalNumOutputChannels();++c)buffer.clear(c,0,buffer.getNumSamples());
  if(!bypassed) for(auto& b:bands)updateBand(b);
  const int n=buffer.getNumSamples();
- if(channels>0)pushAnalyserSamples(buffer.getReadPointer(0),n);
+ if(channels>0)pushAnalyserSamples(buffer.getReadPointer(0),channels>1?buffer.getReadPointer(1):nullptr,n);
  const float outGain=bypassed?1.0f:juce::Decibels::decibelsToGain(outputGainDb?outputGainDb->load(std::memory_order_relaxed):0.0f);
  for(int ch=0;ch<channels;++ch){ auto* d=buffer.getWritePointer(ch); for(int i=0;i<n;++i){ float x=d[i]; if(!bypassed) for(auto& b:bands)if(b.wasEnabled){ auto& c=b.current; const auto& t=b.target; constexpr float smooth=0.0025f; c.b0+=(t.b0-c.b0)*smooth;c.b1+=(t.b1-c.b1)*smooth;c.b2+=(t.b2-c.b2)*smooth;c.a1+=(t.a1-c.a1)*smooth;c.a2+=(t.a2-c.a2)*smooth; x=b.state[(size_t)ch].process(x,c); } d[i]=x*outGain; } }
 }

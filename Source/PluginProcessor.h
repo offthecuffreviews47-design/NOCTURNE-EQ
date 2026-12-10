@@ -59,7 +59,7 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     static Coefficients makeCoefficients(double, float, float, float, int) noexcept;
     void updateBand(Band&) noexcept;
-    void pushAnalyserSamples(const float*, int) noexcept;
+    void pushAnalyserSamples(const float*, const float*, int) noexcept;
     void performAnalysis() noexcept;
     std::array<Band,bandCount> bands{};
     double currentSampleRate=44100.0;

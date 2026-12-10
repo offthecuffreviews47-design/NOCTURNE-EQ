@@ -11,6 +11,11 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
  : AudioProcessorEditor(&p), processor(p), graph(*this) {
     setSize(1180,760); setResizable(true,true); setResizeLimits(820,600,1920,1200);
     logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
+    auto knobOnImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_on_png, BinaryData::knob_on_pngSize);
+    auto knobOffImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_off_png, BinaryData::knob_off_pngSize);
+    if (knobOnImage.isValid()) knobOnImage = knobOnImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);
+    if (knobOffImage.isValid()) knobOffImage = knobOffImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);
+    knobLookAndFeel.setImages(knobOnImage, knobOffImage);
     logo.setImage(logoImage); logo.setImagePlacement(juce::RectanglePlacement::centred);
     addAndMakeVisible(logo);
     bandLabel.setColour(juce::Label::textColourId,text); bandLabel.setFont(juce::Font(juce::FontOptions(15.0f,juce::Font::bold))); addAndMakeVisible(bandLabel);
@@ -20,7 +25,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     fLabel.setText("FREQUENCY",juce::dontSendNotification);gLabel.setText("GAIN",juce::dontSendNotification);
     qLabel.setText("Q / WIDTH",juce::dontSendNotification);outLabel.setText("OUTPUT",juce::dontSendNotification);
     for(auto* s:{&freq,&gain,&q,&output}){
-        s->setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);s->setTextBoxStyle(juce::Slider::TextBoxBelow,false,86,22);
+        s->setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);s->setLookAndFeel(&knobLookAndFeel);s->setTextBoxStyle(juce::Slider::TextBoxBelow,false,86,22);
         s->setColour(juce::Slider::rotarySliderFillColourId,violet);s->setColour(juce::Slider::thumbColourId,text);
         s->setColour(juce::Slider::textBoxTextColourId,text);s->setColour(juce::Slider::textBoxBackgroundColourId,panel2);
         s->setColour(juce::Slider::textBoxOutlineColourId,grid);addAndMakeVisible(*s);
@@ -52,7 +57,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     abButton.onClick=[this]{toggleAB();};
     selectBand(0);startTimerHz(30);
 }
-NocturneEQAudioProcessorEditor::~NocturneEQAudioProcessorEditor(){stopTimer();}
+NocturneEQAudioProcessorEditor::~NocturneEQAudioProcessorEditor(){stopTimer();for(auto* s:{&freq,&gain,&q,&output})s->setLookAndFeel(nullptr);}
 float NocturneEQAudioProcessorEditor::frequencyToX(float f)const{
     return graph.getWidth()*std::log(juce::jlimit(20.0f,20000.0f,f)/20.0f)/std::log(1000.0f);
 }

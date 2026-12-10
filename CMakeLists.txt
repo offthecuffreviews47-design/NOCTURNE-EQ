@@ -25,7 +25,7 @@ juce_add_plugin(NOCTURNE_EQ
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
 
-juce_add_binary_data(NOCTURNEBranding SOURCES Assets/logo2.png)
+juce_add_binary_data(NOCTURNEBranding SOURCES Assets/logo2.png Assets/knob_on.png Assets/knob_off.png)
 
 juce_generate_juce_header(NOCTURNE_EQ)
 

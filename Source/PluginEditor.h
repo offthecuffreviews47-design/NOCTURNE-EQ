@@ -2,6 +2,28 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 
+class NocturneKnobLookAndFeel final : public juce::LookAndFeel_V4 {
+public:
+    void setImages(juce::Image on, juce::Image off) { knobOn = std::move(on); knobOff = std::move(off); }
+    void setActive(bool active) noexcept { isActive = active; }
+    void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
+                          float sliderPos, float, float, juce::Slider&) override {
+        const auto& image = isActive ? knobOn : knobOff;
+        if (image.isValid()) {
+            const float size = (float) juce::jmin(width, height);
+            const float cx = x + width * 0.5f, cy = y + height * 0.5f;
+            const float angle = (sliderPos - 0.5f) * juce::MathConstants<float>::twoPi;
+            auto transform = juce::AffineTransform::translation(-image.getWidth() * 0.5f, -image.getHeight() * 0.5f)
+                .scaled(size / image.getWidth(), size / image.getHeight())
+                .rotated(angle).translated(cx, cy);
+            g.drawImageTransformed(image, transform, false);
+        }
+    }
+private:
+    juce::Image knobOn, knobOff;
+    bool isActive = true;
+};
+
 class NocturneEQAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer {
 public:
     explicit NocturneEQAudioProcessorEditor(NocturneEQAudioProcessor&);
@@ -33,7 +55,7 @@ private:
 
     NocturneEQAudioProcessor& processor;
     Graph graph;
-    juce::Image logoImage;
+    juce::Image logoImage;\n    NocturneKnobLookAndFeel knobLookAndFeel;
     juce::ImageComponent logo;
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
     juce::ComboBox bandPicker, type;

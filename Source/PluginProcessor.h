@@ -2,14 +2,15 @@
 #include <JuceHeader.h>
 #include <array>
 #include <atomic>
+#include "MixRegistry.h"
 
 class NocturneEQAudioProcessor final : public juce::AudioProcessor
 {
 public:
     static constexpr int bandCount = 24;
-    static constexpr int analyserBins = 128;
+    static constexpr int analyserBins = NocturneMixRegistry::spectrumBins;
     NocturneEQAudioProcessor();
-    ~NocturneEQAudioProcessor() override = default;
+    ~NocturneEQAudioProcessor() override;
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
     bool isBusesLayoutSupported(const BusesLayout&) const override;
@@ -30,6 +31,10 @@ public:
     void setStateInformation(const void*, int) override;
     juce::AudioProcessorValueTreeState parameters;
     float getSpectrumBin(int index) const noexcept { return spectrum[static_cast<size_t>(juce::jlimit(0, analyserBins - 1, index))].load(std::memory_order_relaxed); }
+    int getMixSlot() const noexcept { return mixHandle.slot; }
+    std::uint32_t getMixInstanceId() const noexcept { return mixHandle.id; }
+    static std::uint32_t getMixInstanceIdAt(int slot) noexcept { return NocturneMixRegistry::instanceId(slot); }
+    static float getMixSpectrumBin(int slot, int index) noexcept { return NocturneMixRegistry::spectrumAt(slot, index); }
     float getResponseDbAt(float frequencyHz) const noexcept;
     std::atomic<float>* globalBypass = nullptr;
     std::atomic<float>* outputGainDb = nullptr;
@@ -64,5 +69,6 @@ private:
     std::array<float,2048> analysisFifo{};
     int analysisFifoIndex=0;
     std::array<std::atomic<float>,analyserBins> spectrum{};
+    NocturneMixRegistry::Handle mixHandle{};
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessor)
 };

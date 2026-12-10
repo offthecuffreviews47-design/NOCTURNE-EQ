@@ -12,6 +12,7 @@ NocturneEQAudioProcessor::NocturneEQAudioProcessor()
  outputGainDb=parameters.getRawParameterValue("output_gain");
  for(int i=0;i<bandCount;++i){ auto& b=bands[(size_t)i]; b.enabled=parameters.getRawParameterValue(pid(i,"enabled")); b.frequency=parameters.getRawParameterValue(pid(i,"frequency")); b.gain=parameters.getRawParameterValue(pid(i,"gain")); b.q=parameters.getRawParameterValue(pid(i,"q")); b.type=parameters.getRawParameterValue(pid(i,"type")); }
  for(auto& v:spectrum) v.store(0.0f);
+ mixHandle = NocturneMixRegistry::registerInstance();
 }
 juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::createParameterLayout(){
  juce::AudioProcessorValueTreeState::ParameterLayout p;
@@ -29,6 +30,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
  }
  return p;
 }
+NocturneEQAudioProcessor::~NocturneEQAudioProcessor(){ NocturneMixRegistry::unregisterInstance(mixHandle); }
 void NocturneEQAudioProcessor::prepareToPlay(double sr,int){
  currentSampleRate=sr; analysisFifoIndex=0; analysisFifo.fill(0); fftBuffer.fill(0);
  for(auto& b:bands){ for(auto& s:b.state)s.reset(); b.lastFrequency=-1; b.wasEnabled=false; }
@@ -68,6 +70,9 @@ void NocturneEQAudioProcessor::pushAnalyserSamples(const float* data,int n)noexc
 void NocturneEQAudioProcessor::performAnalysis()noexcept{
  std::copy(analysisFifo.begin(),analysisFifo.end(),fftBuffer.begin()); window.multiplyWithWindowingTable(fftBuffer.data(),2048); fft.performFrequencyOnlyForwardTransform(fftBuffer.data());
  for(int i=0;i<analyserBins;++i){ const float v=juce::jlimit(0.0f,1.0f,std::sqrt(fftBuffer[(size_t)i]/2048.0f)*0.22f); const float old=spectrum[(size_t)i].load(std::memory_order_relaxed); spectrum[(size_t)i].store(juce::jmax(v,old*0.78f),std::memory_order_relaxed); }
+ std::array<float,analyserBins> published{};
+ for(int i=0;i<analyserBins;++i) published[(size_t)i]=spectrum[(size_t)i].load(std::memory_order_relaxed);
+ NocturneMixRegistry::publish(mixHandle,published);
 }
 float NocturneEQAudioProcessor::getResponseDbAt(float frequencyHz) const noexcept {
  const double sr=currentSampleRate, w=juce::MathConstants<double>::twoPi*juce::jlimit(1.0,(double)frequencyHz,sr*0.49)/sr;

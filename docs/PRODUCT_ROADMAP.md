@@ -1,0 +1,59 @@
+# NOCTURNE EQ — Product and Engineering Specification
+
+This document tracks the complete product vision while distinguishing shipped functionality from planned work.
+
+## Product principles
+
+- Intel x86_64 macOS 13+ first; AU and VST3 only.
+- Professional, fast, resizable FabFilter-class interaction with NOCTURNE FX identity.
+- Low-latency minimum-phase EQ as the default.
+- Optional expensive processing must be opt-in and profiled on the target Intel quad-core i7.
+- No audio-thread locks, allocations, filesystem work, UI calls or unbounded operations.
+- No feature is marked complete until it is implemented, built and exercised.
+
+## Shipped in this milestone
+
+### Mix View v1
+- Process-local registry for up to 16 instances.
+- Each instance publishes 512 fixed-size FFT spectrum bins.
+- Lock-free atomic publication and polling.
+- Editor overlays spectra from peer instances and reports active instance count.
+- No instance audio is routed or summed; this is analysis-only.
+- Scope: instances in the same plug-in process. Cross-process and host-wide discovery are not claimed.
+
+## Planned features
+
+### Intelligent Mix Window
+- Stable user-facing instance names and track groups.
+- Per-track spectrum overlays and selection.
+- Masking/collision estimates with frequency/time context.
+- Suggestions identify which source could yield space; never apply destructive changes without approval.
+- Optional linked band edits, copy/paste and group bypass.
+- Cross-process transport only after host compatibility, security and lifecycle behavior are validated.
+
+### EQ and dynamics
+- Dynamic EQ per band with threshold, range, attack, release and sidechain detector.
+- Mid/Side and independent Left/Right operation.
+- Additional filter slopes and topology tests.
+- Spectral dynamics and resonance tracking.
+
+### Time and pitch domains
+- Transient/sustain decomposition with documented latency and artifact tests.
+- MIDI note and audio pitch tracking with smoothing and confidence gating.
+- Musical note and harmonic-aware frequency controls.
+
+### Analysis and creative tools
+- Phase and stereo correlation visualization.
+- Frequency history, spectral difference and tonal balance references.
+- Reference capture and EQ matching.
+- EQ morphing and preset management.
+- Per-band saturation and selectable oversampling.
+
+## Release gates
+
+- AU and VST3 builds pass on the Intel macOS runner.
+- DSP unit tests cover frequency response, stability, denormal behavior and state restore.
+- Report measured latency at each processing mode and sample rate.
+- Profile CPU at 44.1/48/96 kHz and representative buffer sizes.
+- Verify multi-instance registration/unregistration and host lifecycle behavior.
+- Test in at least two AU/VST3 hosts before calling a feature production-ready.

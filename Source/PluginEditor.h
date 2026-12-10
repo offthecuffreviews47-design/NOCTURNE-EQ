@@ -38,13 +38,13 @@ private:
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
     juce::ComboBox bandPicker, type;
     juce::Slider freq, gain, q, output;
-    juce::ToggleButton active, bypass, analyzer;
+    juce::ToggleButton active, bypass, analyzer, mixView;
     juce::TextButton addButton{"＋ ADD BAND"}, deleteButton{"DELETE"}, resetButton{"RESET BAND"}, abButton{"A / B"};
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> fa, ga, qa, outAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ta;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ea, bypassAttach;
     juce::ValueTree snapshotA, snapshotB;
-    bool abInitialised = false, showingB = false, analyzerEnabled = true;
+    bool abInitialised = false, showingB = false, analyzerEnabled = true, mixViewEnabled = false;
     int selected = 0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessorEditor)
 };

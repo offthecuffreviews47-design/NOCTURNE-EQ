@@ -155,12 +155,15 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
                 g.setColour(traceColour);g.strokePath(trace,juce::PathStrokeType(1.35f));
             }
             g.setColour(violetBright);g.setFont(11.0f);
-            g.drawText("MIX VIEW  /  "+juce::String(visibleInstances)+" ACTIVE INSTANCES",12,8,260,16,juce::Justification::left);
+            g.drawText("MIX VIEW  /  "+juce::String(visibleInstances)+" REGISTERED INSTANCES",12,8,260,16,juce::Justification::left);
         }
-        juce::Path spectrum;for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i){
-            float x=(float)i/(NocturneEQAudioProcessor::analyserBins-1)*w;
-            float y=h-22-owner.processor.getSpectrumBin(i)*h*0.62f;
-            if(i==0)spectrum.startNewSubPath(x,y);else spectrum.lineTo(x,y);
+        juce::Path spectrum; bool spectrumStarted=false;
+        for(int i=1;i<NocturneEQAudioProcessor::analyserBins;++i){
+            const float hz=(float)i*owner.processor.getSampleRate()/2048.0f;
+            if(hz<20.0f || hz>20000.0f) continue;
+            const float x=w*std::log(hz/20.0f)/std::log(1000.0f);
+            const float y=h-22-owner.processor.getSpectrumBin(i)*h*0.62f;
+            if(!spectrumStarted){spectrum.startNewSubPath(x,y);spectrumStarted=true;}else spectrum.lineTo(x,y);
         }
         g.setColour(juce::Colour(0xff9b70c9).withAlpha(0.34f));g.strokePath(spectrum,juce::PathStrokeType(1.2f));
     }

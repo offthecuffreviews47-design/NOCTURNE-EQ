@@ -17,7 +17,7 @@ A native JUCE-based parametric equalizer for Intel macOS 13+ (x86_64), shipping 
 
 Mix View currently visualizes the live spectra of other Nocturne EQ instances loaded in the same plug-in process. It is a foundation for the planned Intelligent Mix Window, not yet a cross-process or DAW-wide track manager. Instance labels, user naming, track grouping, masking analysis, linked EQ control and cross-process transport remain future work. Hosts that isolate plug-ins in separate processes will not share this process-local view.
 
-The analyser uses a fixed 2048-sample FFT and atomically publishes 512 bins per instance. The audio thread performs no registry locking, dynamic allocation or UI calls.
+The analyser uses a fixed 2048-sample FFT and atomically publishes 1024 bins per instance. The audio thread performs no registry locking, dynamic allocation or UI calls.
 
 ## Planned roadmap
 

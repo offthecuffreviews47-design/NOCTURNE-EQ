@@ -1,4 +1,4 @@
-name: NOCTURNE-EQ Intel macOS Plugin Build
+name: NOCTURNE-EQ Intel macOS Plugin Build (macOS 26 trial)
 
 on:
   push:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build-intel-macos:
     name: Build AU and VST3 (Intel)
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check out source

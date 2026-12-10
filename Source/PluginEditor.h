@@ -55,7 +55,8 @@ private:
 
     NocturneEQAudioProcessor& processor;
     Graph graph;
-    juce::Image logoImage;\n    NocturneKnobLookAndFeel knobLookAndFeel;
+    juce::Image logoImage;
+    NocturneKnobLookAndFeel knobLookAndFeel;
     juce::ImageComponent logo;
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
     juce::ComboBox bandPicker, type;

@@ -48,7 +48,7 @@ jobs:
         with:
           name: nocturne-eq-intel-macos-${{ github.sha }}
           path: |
-            build/**/Release/*.component
-            build/**/Release/*.vst3
+            build/NOCTURNE_EQ_artefacts/Release/AU/*.component
+            build/NOCTURNE_EQ_artefacts/Release/VST3/*.vst3
           if-no-files-found: warn
           retention-days: 14

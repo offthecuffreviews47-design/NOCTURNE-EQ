@@ -1,0 +1,56 @@
+name: NOCTURNE-EQ Intel macOS Build
+
+on:
+  push:
+    branches:
+      - main
+      - chatgpt-write-access-check
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nocturne-eq-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-intel-macos:
+    name: Build AU, VST3 and Standalone (Intel)
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Show build environment
+        run: |
+          uname -a
+          cmake --version
+          xcodebuild -version
+
+      - name: Configure x86_64 Release build
+        run: |
+          cmake -S . -B build -G Xcode \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+
+      - name: Build plugin formats
+        run: cmake --build build --config Release --parallel 3
+
+      - name: Upload plugin build products
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nocturne-eq-intel-macos-${{ github.sha }}
+          path: |
+            build/**/Release/*.component
+            build/**/Release/*.vst3
+            build/**/Release/NOCTURNE EQ.app
+            build/**/Release/NOCTURNE EQ_artefacts/**
+          if-no-files-found: warn
+          retention-days: 14

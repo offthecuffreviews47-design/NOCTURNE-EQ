@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <complex>
 namespace {
 juce::String pid(int b,const juce::String& s){ return "band"+juce::String(b+1)+"_"+s; }
 }

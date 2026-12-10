@@ -147,7 +147,8 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
                 juce::Path trace; bool traceStarted=false;
                 for(int px=0;px<(int)w;px+=2){
                     const float hz=20.0f*std::pow(1000.0f,(float)px/w);
-                    const int bin=juce::jlimit(0,NocturneEQAudioProcessor::analyserBins-1,(int)std::round(hz*2048.0f/owner.processor.getSampleRate()));
+                    const double sampleRate=juce::jmax(1.0,owner.processor.getSampleRate());
+                    const int bin=juce::jlimit(0,NocturneEQAudioProcessor::analyserBins-1,(int)std::round(hz*2048.0/sampleRate));
                     const float level=NocturneEQAudioProcessor::getMixSpectrumBin(slot,bin);
                     const float y=h-22-level*h*0.62f;
                     if(!traceStarted){trace.startNewSubPath((float)px,y);traceStarted=true;}else trace.lineTo((float)px,y);

@@ -33,6 +33,8 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     }
     freq.setNumDecimalPlacesToDisplay(1);gain.setNumDecimalPlacesToDisplay(1);q.setNumDecimalPlacesToDisplay(2);output.setNumDecimalPlacesToDisplay(1);
     type.addItemList({"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"},1);addAndMakeVisible(type);
+    channelMode.addItemList({"STEREO","MID","SIDE","LEFT","RIGHT"},1);addAndMakeVisible(channelMode);
+    channelMode.setTooltip("Process the stereo signal, Mid, Side, Left or Right channel.");
     bandPicker.setTextWhenNothingSelected("BAND");for(int i=1;i<=24;++i)bandPicker.addItem("Band "+juce::String(i),i);addAndMakeVisible(bandPicker);
     active.setButtonText("BAND ON");active.setColour(juce::ToggleButton::textColourId,text);addAndMakeVisible(active);
     bypass.setButtonText("BYPASS");bypass.setColour(juce::ToggleButton::textColourId,text);bypass.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(bypass);
@@ -48,6 +50,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     ea=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,key(0,"enabled"),active);
     outAttach=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,"output_gain",output);
     bypassAttach=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,"global_bypass",bypass);
+    channelModeAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,"channel_mode",channelMode);
     bandPicker.onChange=[this]{selectBand(bandPicker.getSelectedId()-1);};
     addButton.onClick=[this]{addBandAt({graph.getWidth()*0.5f,graph.getHeight()*0.5f});};
     deleteButton.onClick=[this]{removeSelected();};
@@ -264,6 +267,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     addButton.setBounds(topRight.removeFromRight(82).reduced(2,5));
     area.removeFromTop(7);
     auto footer=area.removeFromBottom(42);
+    auto modeArea=footer.removeFromRight(132);channelMode.setBounds(modeArea.reduced(2,5));
     analyzer.setBounds(footer.removeFromLeft(104).reduced(2,5));
     freezeSpectrum.setBounds(footer.removeFromLeft(88).reduced(2,5));
     mixView.setBounds(footer.removeFromLeft(100).reduced(2,5));

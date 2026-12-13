@@ -7,7 +7,7 @@
 class NocturneEQAudioProcessor final : public juce::AudioProcessor
 {
 public:
-    static constexpr int bandCount = 24;
+    static constexpr int bandCount = 48;
     static constexpr int analyserBins = NocturneMixRegistry::spectrumBins;
     NocturneEQAudioProcessor();
     ~NocturneEQAudioProcessor() override;

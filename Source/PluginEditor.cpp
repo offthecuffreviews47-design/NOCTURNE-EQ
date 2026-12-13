@@ -100,7 +100,7 @@ void NocturneEQAudioProcessorEditor::moveSelected(juce::Point<float> p,bool adju
     fp->setValueNotifyingHost(fp->convertTo0to1(f));gp->setValueNotifyingHost(gp->convertTo0to1(g));
 }
 void NocturneEQAudioProcessorEditor::addBandAt(juce::Point<float> p){
-    int free=-1;for(int i=0;i<24;++i)if(processor.parameters.getRawParameterValue(key(i,"enabled"))->load()<0.5f){free=i;break;}
+    int free=-1;for(int i=0;i<NocturneEQAudioProcessor::bandCount;++i)if(processor.parameters.getRawParameterValue(key(i,"enabled"))->load()<0.5f){free=i;break;}
     if(free<0)return;selectBand(free);
     auto* ep=processor.parameters.getParameter(key(free,"enabled"));ep->setValueNotifyingHost(1.0f);
     moveSelected(p);graph.repaint();

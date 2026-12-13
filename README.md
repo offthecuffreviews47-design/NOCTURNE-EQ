@@ -4,10 +4,11 @@ A native JUCE parametric equalizer for Intel macOS 13+ (x86_64), shipping as AU 
 
 ## Implemented foundation
 
-- 24 independently enabled EQ bands with draggable frequency/gain nodes.
+- 48 independently enabled EQ bands with draggable frequency/gain nodes.
 - Bell, low/high cut, low/high shelf, notch, band-pass and all-pass filter shapes.
 - Per-band frequency, gain, Q and filter-type controls.
-- Mono and stereo processing, host automation and session state.
+- Mono/stereo processing plus Stereo, Mid, Side, Left and Right channel modes.
+- Host automation and session state.
 - 4096-sample FFT analysis with 75% overlap and 2048 published bins.
 - Interpolated frequency-bin reads, decibel display mapping and attack/release smoothing.
 - Continuously refreshed spectrum view with smoothed curve rendering and a peak trace.
@@ -28,13 +29,13 @@ The audio callback uses fixed-size buffers and atomic spectrum publication; no U
 
 ## Roadmap
 
-1. Analyzer options: pre/post spectrum, adjustable speed/averaging/tilt/resolution, freeze and spectrum grab.
-2. EQ workflow: EQ Sketch, piano-note frequency scale, multi-band selection, undo/redo and preset management.
-3. Dynamic EQ: per-band threshold, range, attack/release and optional sidechain detection.
-4. Channel modes: stereo, Mid/Side and independent Left/Right processing.
-5. Intelligent Mix Window: named instances, groups, masking/collision estimates and linked edits.
-6. Spectral tools: resonance tracking, spectral difference, frequency history and tonal-balance references.
-7. Creative tools: EQ Match, morphing, per-band saturation, transient/sustain shaping and selectable oversampling.
+1. Analyzer options: pre/post spectrum, external spectrum, adjustable speed/averaging/tilt/resolution, freeze, spectrum grab, collision detection and frequency history.
+2. EQ workflow: EQ Sketch, piano-note frequency scale, multi-band selection, undo/redo, MIDI learn and preset management.
+3. Dynamic and spectral EQ: per-band threshold, range, attack/release, sidechain detection and adaptive resonance suppression.
+4. Channel and phase modes: Stereo, Mid/Side, Left/Right, phase analysis, zero-latency, Natural Phase and linear-phase modes.
+5. Intelligent Mix Window: named instances, track groups, masking/collision detection, linked and copied EQ, solo/mute/bypass/compare, and actionable masking suggestions.
+6. Creative tools: EQ Match, morphing, transient/sustain shaping, per-band saturation, 2x–16x oversampling, pitch-following and harmonic EQ.
+7. Analysis tools: harmonic visualizer, phase map, tonal balance, spectral difference, reference library and adaptive masking.
 8. Validation: DSP response tests, latency measurement, CPU profiling and AU/VST3 host testing.
 
 Features in the roadmap are planned until implemented, built and exercised.

@@ -20,7 +20,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     logo.setImage(logoImage); logo.setImagePlacement(juce::RectanglePlacement::centred);
     addAndMakeVisible(logo);
     bandLabel.setColour(juce::Label::textColourId,text); bandLabel.setFont(juce::Font(juce::FontOptions(15.0f,juce::Font::bold))); addAndMakeVisible(bandLabel);
-    footer.setText("NOCTURNE EQ     •     24-BAND PARAMETRIC ENGINE",juce::dontSendNotification);
+    footer.setText("NOCTURNE EQ     •     48-BAND PARAMETRIC ENGINE",juce::dontSendNotification);
     footer.setColour(juce::Label::textColourId,muted); footer.setFont(juce::Font(juce::FontOptions(10.0f))); addAndMakeVisible(footer);
     for(auto* l:{&fLabel,&gLabel,&qLabel,&outLabel}){l->setColour(juce::Label::textColourId,muted);l->setFont(juce::Font(juce::FontOptions(9.5f)));addAndMakeVisible(*l);}
     fLabel.setText("FREQUENCY",juce::dontSendNotification);gLabel.setText("GAIN",juce::dontSendNotification);
@@ -35,7 +35,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     type.addItemList({"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"},1);addAndMakeVisible(type);
     channelMode.addItemList({"STEREO","MID","SIDE","LEFT","RIGHT"},1);addAndMakeVisible(channelMode);
     channelMode.setTooltip("Process the stereo signal, Mid, Side, Left or Right channel.");
-    bandPicker.setTextWhenNothingSelected("BAND");for(int i=1;i<=24;++i)bandPicker.addItem("Band "+juce::String(i),i);addAndMakeVisible(bandPicker);
+    bandPicker.setTextWhenNothingSelected("BAND");for(int i=1;i<=NocturneEQAudioProcessor::bandCount;++i)bandPicker.addItem("Band "+juce::String(i),i);addAndMakeVisible(bandPicker);
     active.setButtonText("BAND ON");active.setColour(juce::ToggleButton::textColourId,text);addAndMakeVisible(active);
     bypass.setButtonText("BYPASS");bypass.setColour(juce::ToggleButton::textColourId,text);bypass.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(bypass);
     analyzer.setButtonText("SPECTRUM");analyzer.setToggleState(true,juce::dontSendNotification);analyzer.setColour(juce::ToggleButton::textColourId,text);addAndMakeVisible(analyzer);
@@ -69,7 +69,7 @@ float NocturneEQAudioProcessorEditor::xToFrequency(float x)const{
     return 20.0f*std::pow(1000.0f,juce::jlimit(0.0f,1.0f,x/(float)juce::jmax(1,graph.getWidth()-34)));
 }
 void NocturneEQAudioProcessorEditor::selectBand(int b){
-    selected=juce::jlimit(0,23,b);bandPicker.setSelectedId(selected+1,juce::dontSendNotification);
+    selected=juce::jlimit(0,NocturneEQAudioProcessor::bandCount-1,b);bandPicker.setSelectedId(selected+1,juce::dontSendNotification);
     fa.reset();ga.reset();qa.reset();ta.reset();ea.reset();
     bandLabel.setText("BAND "+juce::String(selected+1),juce::dontSendNotification);
     fa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"frequency"),freq);
@@ -81,7 +81,7 @@ void NocturneEQAudioProcessorEditor::selectBand(int b){
 }
 int NocturneEQAudioProcessorEditor::hitBand(juce::Point<float> p)const{
     int found=-1;float best=22.0f;
-    for(int i=0;i<24;++i){
+    for(int i=0;i<NocturneEQAudioProcessor::bandCount;++i){
         if(processor.parameters.getRawParameterValue(key(i,"enabled"))->load()<0.5f)continue;
         const float f=processor.parameters.getRawParameterValue(key(i,"frequency"))->load();
         const float g=processor.parameters.getRawParameterValue(key(i,"gain"))->load();
@@ -223,7 +223,7 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     juce::Path responseFill=response;responseFill.lineTo(plotW,h*0.5f);responseFill.lineTo(0.0f,h*0.5f);responseFill.closeSubPath();
     g.setColour(juce::Colour(0xffb47be8).withAlpha(0.10f));g.fillPath(responseFill);
     g.setColour(juce::Colour(0xffe0c5ff));g.strokePath(response,juce::PathStrokeType(2.0f));
-    for(int b=0;b<24;++b){
+    for(int b=0;b<NocturneEQAudioProcessor::bandCount;++b){
         if(owner.processor.parameters.getRawParameterValue(key(b,"enabled"))->load()<0.5f)continue;
         const float f=owner.processor.parameters.getRawParameterValue(key(b,"frequency"))->load();
         const float v=owner.processor.parameters.getRawParameterValue(key(b,"gain"))->load();

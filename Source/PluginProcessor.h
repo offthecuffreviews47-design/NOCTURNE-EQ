@@ -36,6 +36,8 @@ public:
     static std::uint32_t getMixInstanceIdAt(int slot) noexcept { return NocturneMixRegistry::instanceId(slot); }
     static float getMixSpectrumBin(int slot, int index) noexcept { return NocturneMixRegistry::spectrumAt(slot, index); }
     float getResponseDbAt(float frequencyHz) const noexcept;
+    float getInputPeak() const noexcept { return inputPeak.load(std::memory_order_relaxed); }
+    float getOutputPeak() const noexcept { return outputPeak.load(std::memory_order_relaxed); }
     std::atomic<float>* globalBypass = nullptr;
     std::atomic<float>* outputGainDb = nullptr;
 private:
@@ -70,5 +72,6 @@ private:
     int analysisFifoIndex=0;
     std::array<std::atomic<float>,analyserBins> spectrum{};
     NocturneMixRegistry::Handle mixHandle{};
+    std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessor)
 };

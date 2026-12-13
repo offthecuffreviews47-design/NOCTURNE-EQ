@@ -59,12 +59,12 @@ private:
     NocturneKnobLookAndFeel knobLookAndFeel;
     juce::ImageComponent logo;
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
-    juce::ComboBox bandPicker, type;
+    juce::ComboBox bandPicker, type, channelMode;
     juce::Slider freq, gain, q, output;
     juce::ToggleButton active, bypass, analyzer, mixView, freezeSpectrum;
     juce::TextButton addButton{"＋ ADD"}, deleteButton{"REMOVE"}, resetButton{"RESET"}, abButton{"A / B"};
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> fa, ga, qa, outAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ta;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ta, channelModeAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ea, bypassAttach;
     juce::ValueTree snapshotA, snapshotB;
     bool abInitialised = false, showingB = false, analyzerEnabled = true, mixViewEnabled = false, spectrumFrozen = false;

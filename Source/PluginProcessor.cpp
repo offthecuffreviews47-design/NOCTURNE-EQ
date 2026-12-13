@@ -65,11 +65,28 @@ void NocturneEQAudioProcessor::updateBand(Band& b)noexcept{
  }
 }
 void NocturneEQAudioProcessor::pushAnalyserSamples(const float* left,const float* right,int n)noexcept{
- for(int i=0;i<n;++i){ const float sample=right!=nullptr?0.5f*(left[i]+right[i]):left[i]; analysisFifo[(size_t)analysisFifoIndex++]=sample; if(analysisFifoIndex==2048){ performAnalysis(); analysisFifoIndex=0; } }
+ for(int i=0;i<n;++i){
+  const float sample=right!=nullptr?0.5f*(left[i]+right[i]):left[i];
+  analysisFifo[(size_t)analysisFifoIndex++]=sample;
+  if(analysisFifoIndex==4096){
+   performAnalysis();
+   std::move(analysisFifo.begin()+1024,analysisFifo.end(),analysisFifo.begin());
+   analysisFifoIndex=3072;
+  }
+ }
 }
 void NocturneEQAudioProcessor::performAnalysis()noexcept{
- std::copy(analysisFifo.begin(),analysisFifo.end(),fftBuffer.begin()); window.multiplyWithWindowingTable(fftBuffer.data(),2048); fft.performFrequencyOnlyForwardTransform(fftBuffer.data());
- for(int i=0;i<analyserBins;++i){ const float v=juce::jlimit(0.0f,1.0f,std::sqrt(fftBuffer[(size_t)i]/2048.0f)*0.22f); const float old=spectrum[(size_t)i].load(std::memory_order_relaxed); spectrum[(size_t)i].store(juce::jmax(v,old*0.78f),std::memory_order_relaxed); }
+ std::copy(analysisFifo.begin(),analysisFifo.end(),fftBuffer.begin());
+ window.multiplyWithWindowingTable(fftBuffer.data(),4096);
+ fft.performFrequencyOnlyForwardTransform(fftBuffer.data());
+ for(int i=0;i<analyserBins;++i){
+  const float magnitude=fftBuffer[(size_t)i]*(4.0f/4096.0f);
+  const float db=juce::Decibels::gainToDecibels(magnitude, -120.0f);
+  const float target=juce::jlimit(0.0f,1.0f,(db+96.0f)/96.0f);
+  const float old=spectrum[(size_t)i].load(std::memory_order_relaxed);
+  const float smoothing=target>old?0.62f:0.14f;
+  spectrum[(size_t)i].store(old+(target-old)*smoothing,std::memory_order_relaxed);
+ }
  std::array<float,analyserBins> published{};
  for(int i=0;i<analyserBins;++i) published[(size_t)i]=spectrum[(size_t)i].load(std::memory_order_relaxed);
  NocturneMixRegistry::publish(mixHandle,published);

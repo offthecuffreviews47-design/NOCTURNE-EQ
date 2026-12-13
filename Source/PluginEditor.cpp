@@ -55,7 +55,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     mixView.onClick=[this]{mixViewEnabled=mixView.getToggleState();graph.repaint();};
     freezeSpectrum.onClick=[this]{spectrumFrozen=freezeSpectrum.getToggleState();if(spectrumFrozen)for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)frozenSpectrum[(size_t)i]=processor.getSpectrumBin(i);graph.repaint();};
     abButton.onClick=[this]{toggleAB();};
-    selectBand(0);startTimerHz(30);
+    selectBand(0);startTimerHz(60);
 }
 NocturneEQAudioProcessorEditor::~NocturneEQAudioProcessorEditor(){stopTimer();for(auto* s:{&freq,&gain,&q,&output})s->setLookAndFeel(nullptr);}
 float NocturneEQAudioProcessorEditor::frequencyToX(float f)const{
@@ -157,7 +157,7 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
                 for(int px=0;px<(int)w;px+=2){
                     const float hz=20.0f*std::pow(1000.0f,(float)px/w);
                     const double sampleRate=juce::jmax(1.0,owner.processor.getSampleRate());
-                    const int bin=juce::jlimit(0,NocturneEQAudioProcessor::analyserBins-1,(int)std::round(hz*2048.0/sampleRate));
+                    const int bin=juce::jlimit(0,NocturneEQAudioProcessor::analyserBins-1,(int)std::round(hz*4096.0/sampleRate));
                     const float level=NocturneEQAudioProcessor::getMixSpectrumBin(slot,bin);
                     const float y=h-22-level*h*0.62f;
                     if(!traceStarted){trace.startNewSubPath((float)px,y);traceStarted=true;}else trace.lineTo((float)px,y);
@@ -172,21 +172,24 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
         for(int px=0;px<(int)w;++px){
             const float hz=20.0f*std::pow(1000.0f,(float)px/juce::jmax(1.0f,w));
             const double sampleRate=juce::jmax(1.0,owner.processor.getSampleRate());
-            const int bin=juce::jlimit(1,NocturneEQAudioProcessor::analyserBins-1,(int)std::round(hz*2048.0/sampleRate));
-            const float level=owner.spectrumFrozen?owner.frozenSpectrum[(size_t)bin]:owner.processor.getSpectrumBin(bin);
-            const float y=h-22.0f-std::sqrt(juce::jlimit(0.0f,1.0f,level))*h*0.70f;
+            const float binPosition=juce::jlimit(1.0f,(float)(NocturneEQAudioProcessor::analyserBins-2),hz*4096.0f/(float)sampleRate);
+            const int bin=(int)binPosition;
+            const float fraction=binPosition-(float)bin;
+            const auto readBin=[&](int index){return owner.spectrumFrozen?owner.frozenSpectrum[(size_t)index]:owner.processor.getSpectrumBin(index);};
+            const float level=juce::jmap(fraction,readBin(bin),readBin(bin+1));
+            const float y=h-22.0f-level*h*0.86f;
             spectrum.lineTo((float)px,y);
-            const float peakLevel=juce::jmax(level,owner.peakHold[(size_t)bin]);
-            const float py=h-22.0f-std::sqrt(juce::jlimit(0.0f,1.0f,peakLevel))*h*0.70f;
+            const float peakLevel=juce::jmax(level,juce::jmap(fraction,owner.peakHold[(size_t)bin],owner.peakHold[(size_t)(bin+1)]));
+            const float py=h-22.0f-peakLevel*h*0.86f;
             if(!peakStarted){peak.startNewSubPath((float)px,py);peakStarted=true;}else peak.lineTo((float)px,py);
         }
-        spectrum.lineTo(w,h-22.0f);spectrum.closeSubPath();
+        juce::Path spectrumFill=spectrum;spectrumFill.lineTo(w,h-22.0f);spectrumFill.lineTo(0.0f,h-22.0f);spectrumFill.closeSubPath();
         juce::ColourGradient spectrumGradient(juce::Colour(0xffb77bfa).withAlpha(0.34f),0,h*0.30f,
                                                 juce::Colour(0xff6d438d).withAlpha(0.015f),0,h-22.0f,false);
-        g.setGradientFill(spectrumGradient);g.fillPath(spectrum);
-        g.setColour(juce::Colour(0xffcba4f5).withAlpha(0.88f));g.strokePath(peak,juce::PathStrokeType(1.0f));
-        g.setColour(owner.spectrumFrozen?juce::Colour(0xffffcf70):juce::Colour(0xffb77bfa));
-        g.strokePath(spectrum,juce::PathStrokeType(1.55f));
+        g.setGradientFill(spectrumGradient);g.fillPath(spectrumFill);
+        g.setColour(juce::Colour(0xffcba4f5).withAlpha(0.78f));g.strokePath(peak,juce::PathStrokeType(1.0f));
+        g.setColour(owner.spectrumFrozen?juce::Colour(0xffffcf70):juce::Colour(0xffc99af8));
+        g.strokePath(spectrum,juce::PathStrokeType(1.8f));
     }
     juce::Path curve;bool started=false;
     for(int px=0;px<(int)w;px+=2){float f=20.0f*std::pow(1000.0f,(float)px/w);float db=owner.processor.getResponseDbAt(f);

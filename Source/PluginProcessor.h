@@ -40,6 +40,7 @@ public:
     float getOutputPeak() const noexcept { return outputPeak.load(std::memory_order_relaxed); }
     std::atomic<float>* globalBypass = nullptr;
     std::atomic<float>* outputGainDb = nullptr;
+    std::atomic<float>* globalChannelMode = nullptr;
 private:
     struct Coefficients { float b0=1, b1=0, b2=0, a1=0, a2=0; };
     struct ChannelState {

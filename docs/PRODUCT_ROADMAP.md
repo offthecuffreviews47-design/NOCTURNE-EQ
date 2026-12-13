@@ -41,6 +41,12 @@ This document tracks the complete product vision while distinguishing shipped fu
 
 ### EQ and dynamics
 - Dynamic EQ per band with threshold, range, attack, release and sidechain detector.
+- Spectral dynamics and adaptive resonance suppression.
+- EQ Sketch, Spectrum Grab, piano frequency scale, MIDI learn and undo/redo.
+- Stereo, Mid/Side and independent Left/Right operation.
+- EQ Match, transient/sustain shaping, per-band saturation and 2x–16x oversampling.
+- Pitch-following/harmonic EQ, harmonic visualizer, phase map, tonal balance and reference library.
+- Intelligent Mix Window with named instances, groups, masking/collision detection, linked/copy EQ, solo/mute/bypass/compare and masking suggestions.
 - Mid/Side and independent Left/Right operation.
 - Additional filter slopes and topology tests.
 - Spectral dynamics and resonance tracking.

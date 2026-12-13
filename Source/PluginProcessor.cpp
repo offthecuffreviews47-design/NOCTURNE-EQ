@@ -10,6 +10,7 @@ NocturneEQAudioProcessor::NocturneEQAudioProcessor()
 {
  globalBypass=parameters.getRawParameterValue("global_bypass");
  outputGainDb=parameters.getRawParameterValue("output_gain");
+ globalChannelMode=parameters.getRawParameterValue("channel_mode");
  for(int i=0;i<bandCount;++i){ auto& b=bands[(size_t)i]; b.enabled=parameters.getRawParameterValue(pid(i,"enabled")); b.frequency=parameters.getRawParameterValue(pid(i,"frequency")); b.gain=parameters.getRawParameterValue(pid(i,"gain")); b.q=parameters.getRawParameterValue(pid(i,"q")); b.type=parameters.getRawParameterValue(pid(i,"type")); }
  for(auto& v:spectrum) v.store(0.0f);
  mixHandle = NocturneMixRegistry::registerInstance();
@@ -18,6 +19,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
  juce::AudioProcessorValueTreeState::ParameterLayout p;
  const juce::StringArray types{"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"};
  p.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"global_bypass",1},"Global Bypass",false));
+ p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"channel_mode",1},"Channel Mode",juce::StringArray{"Stereo","Mid","Side","Left","Right"},0));
  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"output_gain",1},"Output Gain",juce::NormalisableRange<float>(-24.0f,12.0f,0.01f),0.0f,juce::AudioParameterFloatAttributes().withLabel("dB")));
  for(int i=0;i<bandCount;++i){
   const auto n="Band "+juce::String(i+1)+" ";
@@ -111,10 +113,12 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  juce::ScopedNoDenormals guard;
  const int channels=juce::jmin(2,getTotalNumInputChannels());
  const bool bypassed=globalBypass && globalBypass->load(std::memory_order_relaxed)>0.5f;
+ int mode=globalChannelMode?juce::roundToInt(globalChannelMode->load(std::memory_order_relaxed)):0;
+ if(channels<2)mode=0;
  for(int c=getTotalNumInputChannels();c<getTotalNumOutputChannels();++c)buffer.clear(c,0,buffer.getNumSamples());
- if(!bypassed) for(auto& b:bands)updateBand(b);
+ if(!bypassed)for(auto& b:bands)updateBand(b);
  const int n=buffer.getNumSamples();
- float inPeak=0.0f, outPeak=0.0f;
+ float inPeak=0.0f,outPeak=0.0f;
  if(channels>0){
   const auto* left=buffer.getReadPointer(0);
   const auto* right=channels>1?buffer.getReadPointer(1):nullptr;
@@ -124,23 +128,35 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
   }
   pushAnalyserSamples(left,right,n);
  }
+ // Convert to an orthonormal Mid/Side working pair before filtering.
+ if(channels==2&&(mode==1||mode==2)){
+  auto* left=buffer.getWritePointer(0);auto* right=buffer.getWritePointer(1);
+  constexpr float k=0.70710678118f;
+  for(int i=0;i<n;++i){const float l=left[i],r=right[i];left[i]=(l+r)*k;right[i]=(l-r)*k;}
+ }
  const float outGain=bypassed?1.0f:juce::Decibels::decibelsToGain(outputGainDb?outputGainDb->load(std::memory_order_relaxed):0.0f);
  for(int ch=0;ch<channels;++ch){
+  const bool processThisChannel=(mode==0)||(mode==1&&ch==0)||(mode==2&&ch==1)||(mode==3&&ch==0)||(mode==4&&ch==1);
   auto* d=buffer.getWritePointer(ch);
   for(int i=0;i<n;++i){
    float x=d[i];
-   if(!bypassed) for(auto& b:bands)if(b.wasEnabled){
-    auto& c=b.current; const auto& t=b.target; constexpr float smooth=0.0025f;
+   if(!bypassed&&processThisChannel)for(auto& b:bands)if(b.wasEnabled){
+    auto& c=b.current;const auto& t=b.target;constexpr float smooth=0.0025f;
     c.b0+=(t.b0-c.b0)*smooth;c.b1+=(t.b1-c.b1)*smooth;c.b2+=(t.b2-c.b2)*smooth;
     c.a1+=(t.a1-c.a1)*smooth;c.a2+=(t.a2-c.a2)*smooth;
     x=b.state[(size_t)ch].process(x,c);
    }
    d[i]=x*outGain;
-   outPeak=juce::jmax(outPeak,std::abs(d[i]));
   }
  }
- const float oldIn=inputPeak.load(std::memory_order_relaxed);
- const float oldOut=outputPeak.load(std::memory_order_relaxed);
+ // Return Mid/Side processing to stereo Left/Right.
+ if(channels==2&&(mode==1||mode==2)){
+  auto* left=buffer.getWritePointer(0);auto* right=buffer.getWritePointer(1);
+  constexpr float k=0.70710678118f;
+  for(int i=0;i<n;++i){const float mid=left[i],side=right[i];left[i]=(mid+side)*k;right[i]=(mid-side)*k;}
+ }
+ for(int ch=0;ch<channels;++ch){const auto* d=buffer.getReadPointer(ch);for(int i=0;i<n;++i)outPeak=juce::jmax(outPeak,std::abs(d[i]));}
+ const float oldIn=inputPeak.load(std::memory_order_relaxed),oldOut=outputPeak.load(std::memory_order_relaxed);
  inputPeak.store(juce::jmax(inPeak,oldIn*0.88f),std::memory_order_relaxed);
  outputPeak.store(juce::jmax(outPeak,oldOut*0.88f),std::memory_order_relaxed);
 }

@@ -63,10 +63,10 @@ private:
     void performAnalysis() noexcept;
     std::array<Band,bandCount> bands{};
     double currentSampleRate=44100.0;
-    juce::dsp::FFT fft{11};
-    juce::dsp::WindowingFunction<float> window{2048, juce::dsp::WindowingFunction<float>:: hann};
-    std::array<float,4096> fftBuffer{};
-    std::array<float,2048> analysisFifo{};
+    juce::dsp::FFT fft{12};
+    juce::dsp::WindowingFunction<float> window{4096, juce::dsp::WindowingFunction<float>::hann};
+    std::array<float,8192> fftBuffer{};
+    std::array<float,4096> analysisFifo{};
     int analysisFifoIndex=0;
     std::array<std::atomic<float>,analyserBins> spectrum{};
     NocturneMixRegistry::Handle mixHandle{};

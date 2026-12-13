@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - chatgpt-write-access-check
+      - feature/**
   pull_request:
     branches:
       - main

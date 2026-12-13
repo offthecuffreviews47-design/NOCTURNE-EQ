@@ -13,9 +13,17 @@ This document tracks the complete product vision while distinguishing shipped fu
 
 ## Shipped in this milestone
 
+### Spectrum and interface refresh
+- 4096-sample FFT with 75% overlap and 2048 published bins.
+- Attack/release smoothing and interpolated bin reads.
+- Smooth curve rendering and a separate spectrum fill path.
+- 60 Hz editor refresh.
+- Large frequency display, compact top header, selected-band strip, bottom utility bar and live input/output meters.
+- Existing NOCTURNE logo and knob assets retained.
+
 ### Mix View v1
 - Process-local registry for up to 16 instances.
-- Each instance publishes 512 fixed-size FFT spectrum bins.
+- Each instance publishes 2048 fixed-size FFT spectrum bins.
 - Lock-free atomic publication and polling.
 - Editor overlays spectra from peer instances and reports active instance count.
 - No instance audio is routed or summed; this is analysis-only.

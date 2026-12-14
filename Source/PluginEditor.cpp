@@ -358,7 +358,7 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
         const float scale=juce::jmin((float)getWidth()/designW,(float)getHeight()/designH);
         const int w=juce::roundToInt(designW*scale),h=juce::roundToInt(designH*scale);
         const int x=(getWidth()-w)/2,y=(getHeight()-h)/2;
-        g.drawImage(backgroundImage,x,y,w,h);
+        g.drawImage(backgroundImage, juce::Rectangle<float>((float)x,(float)y,(float)w,(float)h), juce::RectanglePlacement::centred);
         g.setColour(juce::Colour(0xff07040d).withAlpha(0.18f));g.fillRect(x,y,w,h);
     }
     g.setColour(juce::Colour(0xff59416b).withAlpha(0.48f));
@@ -386,7 +386,8 @@ void NocturneEQAudioProcessorEditor::resized(){
     for(int i=0;i<4;++i){labels[i]->setBounds(b(dynX[i],628,180,16));sliders[i]->setBounds(b(dynX[i],644,190,42));labels[i]->setVisible(show);sliders[i]->setVisible(show);}
     footer.setBounds(b(18,686,190,28));
     channelMode.setBounds(b(916,686,104,28));analyzerSource.setBounds(b(822,686,94,28));analyzerSmoothing.setBounds(b(756,686,66,28));phaseMode.setBounds(b(644,686,112,28));resetButton.setBounds(b(576,686,68,28));deleteButton.setBounds(b(506,686,70,28));
-    for(auto* c:{static_cast<juce::Component*>(&deleteButton),&resetButton,&phaseMode,&analyzerSmoothing,&analyzerSource,&channelMode})c->setVisible(!show);
+    std::array<juce::Component*,6> footerComponents{{&deleteButton,&resetButton,&phaseMode,&analyzerSmoothing,&analyzerSource,&channelMode}};
+    for(auto* component : footerComponents) component->setVisible(!show);
 }
 
 void NocturneEQAudioProcessorEditor::undoEdit(){if(undoStates.empty())return;redoStates.push_back(processor.parameters.copyState());auto state=undoStates.back();undoStates.pop_back();processor.parameters.replaceState(state);lastStateXml=processor.parameters.copyState().toXmlString();graph.repaint();}

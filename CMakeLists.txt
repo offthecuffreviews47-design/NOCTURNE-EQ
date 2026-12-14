@@ -9,6 +9,12 @@ FetchContent_Declare(JUCE
 )
 FetchContent_MakeAvailable(JUCE)
 
+# The CircleCI host is Apple Silicon while the plugin target is Intel.
+# Keep JUCE's build-time VST3 helper native so it can execute on the host.
+if(TARGET juce_vst3_helper)
+    set_target_properties(juce_vst3_helper PROPERTIES OSX_ARCHITECTURES arm64)
+endif()
+
 juce_add_plugin(NOCTURNE_EQ
     COMPANY_NAME "NOCTURNE FX"
     BUNDLE_ID "com.offthecuffreviews.nocturneeq"

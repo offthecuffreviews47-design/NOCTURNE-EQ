@@ -16,6 +16,7 @@ This document tracks the complete product vision while distinguishing shipped fu
 ### Spectrum and interface refresh
 - 4096-sample FFT with 75% overlap and 2048 published bins.
 - Selectable pre-EQ or post-EQ spectrum analysis; the selected source is a host-automatable, serialized parameter.
+- EQ Sketch: draw a response curve on the graph and convert sampled points into editable, host-automatable parametric bands.
 - Attack/release smoothing and interpolated bin reads.
 - Smooth curve rendering and a separate spectrum fill path.
 - 60 Hz editor refresh.
@@ -43,7 +44,7 @@ This document tracks the complete product vision while distinguishing shipped fu
 
 - Dynamic EQ and spectral dynamics, with threshold/range/attack/release and external sidechain detection.
 - Linear Phase and Natural Phase processing.
-- External analyzer/sidechain source selection, EQ Sketch, EQ Match and Spectrum Grab.
+- External analyzer/sidechain source selection, EQ Match and Spectrum Grab.
 - MIDI learn, full instance list and cross-process workflow, undo/redo.
 - Dolby Atmos speaker mapping, channel labels, object metadata and renderer integration.
 
@@ -60,7 +61,7 @@ This document tracks the complete product vision while distinguishing shipped fu
 ### EQ and dynamics
 - Dynamic EQ per band with threshold, range, attack, release and sidechain detector.
 - Spectral dynamics and adaptive resonance suppression.
-- EQ Sketch, Spectrum Grab, piano frequency scale, MIDI learn and undo/redo.
+- Spectrum Grab, piano frequency scale, MIDI learn and undo/redo.
 - Stereo, Mid/Side and independent Left/Right operation.
 - EQ Match, transient/sustain shaping, per-band saturation and 2x–16x oversampling.
 - Pitch-following/harmonic EQ, harmonic visualizer, phase map, tonal balance and reference library.

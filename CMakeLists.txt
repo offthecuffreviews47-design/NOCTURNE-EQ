@@ -23,13 +23,10 @@ juce_add_plugin(NOCTURNE_EQ
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
+    # The Intel VST3 cannot be loaded by the ARM64 build host for manifest generation.
+    # VST3 moduleinfo.json is optional; hosts can scan the plugin bundle directly.
+    VST3_AUTO_MANIFEST FALSE
 )
-
-# JUCE creates this helper while configuring the plugin. Build the helper
-# for the native Apple Silicon CircleCI host; plugin targets remain x86_64.
-if(TARGET juce_vst3_helper)
-    set_target_properties(juce_vst3_helper PROPERTIES OSX_ARCHITECTURES arm64)
-endif()
 
 juce_add_binary_data(NOCTURNEBranding SOURCES Assets/logo2.png Assets/knob_on.png Assets/knob_off.png Assets/nocturne_header.jpg Assets/a_dark_gothic_futuristic_fantasy_sci_fi_backgrou.png Assets/nocturne_button.svg Assets/nocturne_dropdown.svg)
 

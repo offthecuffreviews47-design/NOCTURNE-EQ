@@ -43,6 +43,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     setLookAndFeel(&interfaceLookAndFeel);
     logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
     headerImage=juce::ImageFileFormat::loadFrom(BinaryData::nocturne_header_jpg,BinaryData::nocturne_header_jpgSize);
+    backgroundImage=juce::ImageFileFormat::loadFrom(BinaryData::a_dark_gothic_futuristic_fantasy_sci_fi_backgrou_png,BinaryData::a_dark_gothic_futuristic_fantasy_sci_fi_backgrou_pngSize);
     auto knobOnImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_on_png, BinaryData::knob_on_pngSize);
     auto knobOffImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_off_png, BinaryData::knob_off_pngSize);
     if (knobOnImage.isValid()) knobOnImage = knobOnImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);
@@ -225,9 +226,10 @@ void NocturneEQAudioProcessorEditor::Graph::mouseWheelMove(const juce::MouseEven
 void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     const auto bounds=getLocalBounds().toFloat();
     const float w=bounds.getWidth(), h=bounds.getHeight(), plotW=juce::jmax(1.0f,w-34.0f);
-    juce::ColourGradient canvas(juce::Colour(0xff14101b),0.0f,0.0f,juce::Colour(0xff08090f),plotW,h,false);
-    g.setGradientFill(canvas);g.fillRect(bounds);
-    g.setColour(juce::Colour(0xff1d1725).withAlpha(0.55f));g.fillRect(0.0f,0.0f,plotW,h);
+    g.setColour(juce::Colour(0xff090711).withAlpha(0.56f));g.fillRoundedRectangle(bounds.reduced(2.0f),7.0f);
+    g.setColour(juce::Colour(0xffc49be0).withAlpha(0.42f));g.drawRoundedRectangle(bounds.reduced(2.0f),7.0f,1.0f);
+    juce::ColourGradient canvas(juce::Colour(0xff21172a).withAlpha(0.18f),0.0f,0.0f,juce::Colour(0xff08090f).withAlpha(0.10f),plotW,h,false);
+    g.setGradientFill(canvas);g.fillRect(0.0f,0.0f,plotW,h);
     // Subtle edge vignette and a central reference glow give the analyzer depth without obscuring data.
     juce::ColourGradient aura(juce::Colour(0xff8d54b8).withAlpha(0.075f),plotW*0.48f,h*0.48f,
                               juce::Colour(0xff08090f).withAlpha(0.0f),plotW*0.48f,0.0f,true);
@@ -363,18 +365,15 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
 }
 void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
     g.fillAll(juce::Colour(0xff050509));
+    if(backgroundImage.isValid()) { g.drawImageWithin(backgroundImage,0,0,getWidth(),getHeight(),juce::RectanglePlacement::stretchToFit); g.setColour(juce::Colour(0xff07040d).withAlpha(0.18f)); g.fillRect(getLocalBounds()); }
     auto frame=getLocalBounds().toFloat().reduced(6.0f);
     juce::ColourGradient shell(juce::Colour(0xff1a1420),0.0f,0.0f,juce::Colour(0xff09080e),0.0f,(float)getHeight(),false);
     g.setGradientFill(shell);g.fillRoundedRectangle(frame,12.0f);
     g.setColour(juce::Colour(0xff59416b));g.drawRoundedRectangle(frame,12.0f,1.0f);
-    // Generated fractured-stone header artwork sits behind the real, scalable JUCE wordmark and controls.
-    if(headerImage.isValid()) {
-        g.drawImage(headerImage,6,6,getWidth()-12,116,0,0,headerImage.getWidth(),headerImage.getHeight());
-        g.setColour(juce::Colour(0xff05040a).withAlpha(0.22f));
-        g.fillRect(6,6,getWidth()-12,116);
-    }
-    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.58f));g.drawHorizontalLine(122,18.0f,(float)getWidth()-18.0f);
-    g.setColour(juce::Colour(0xff33283c));g.drawHorizontalLine(124,18.0f,(float)getWidth()-18.0f);
+    if(headerImage.isValid()) { g.setColour(juce::Colour(0xff05040a).withAlpha(0.10f)); g.fillRect(6,6,getWidth()-12,116); }
+    drawNocturneVine(g,juce::jmax(24.0f,(float)getWidth()*0.5f-270.0f),28.0f,0.88f,false);
+    drawNocturneVine(g,juce::jmin((float)getWidth()-110.0f,(float)getWidth()*0.5f+180.0f),28.0f,0.88f,true);
+    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.48f));g.drawHorizontalLine(126,26.0f,(float)getWidth()-26.0f);
     auto dock=juce::Rectangle<float>(16.0f,(float)getHeight()-208.0f,(float)getWidth()-32.0f,158.0f);
     juce::ColourGradient metal(juce::Colour(0xff211a29),0.0f,dock.getY(),juce::Colour(0xff100e16),0.0f,dock.getBottom(),false);
     g.setGradientFill(metal);g.fillRoundedRectangle(dock,9.0f);
@@ -386,9 +385,9 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
 }
 void NocturneEQAudioProcessorEditor::resized(){
     auto area=getLocalBounds().reduced(16);
-    auto header=area.removeFromTop(118);
-    logo.setBounds(header.removeFromLeft(400).withSizeKeepingCentre(360,96));
-    auto right=header.removeFromRight(430);
+    auto header=area.removeFromTop(126);
+    logo.setBounds(juce::Rectangle<int>(getWidth()/2-250,8,500,112));
+    auto right=juce::Rectangle<int>(getWidth()-450,20,420,38);
     addButton.setBounds(right.removeFromRight(84).reduced(2,4));
     bypass.setBounds(right.removeFromRight(86).reduced(2,4));
     abButton.setBounds(right.removeFromRight(74).reduced(2,4));

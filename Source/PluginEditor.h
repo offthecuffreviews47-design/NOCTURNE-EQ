@@ -109,7 +109,7 @@ private:
 
     NocturneEQAudioProcessor& processor;
     Graph graph;
-    juce::Image logoImage, headerImage;
+    juce::Image logoImage, headerImage, backgroundImage;
     NocturneInterfaceLookAndFeel interfaceLookAndFeel;
     NocturneKnobLookAndFeel knobLookAndFeel;
     juce::ImageComponent logo;

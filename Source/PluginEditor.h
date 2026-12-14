@@ -3,6 +3,42 @@
 #include "PluginProcessor.h"
 #include <vector>
 
+class NocturneInterfaceLookAndFeel final : public juce::LookAndFeel_V4 {
+public:
+    void drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour&,
+                              bool highlighted, bool down) override {
+        auto r=button.getLocalBounds().toFloat().reduced(1.0f);
+        const bool toggled=button.getToggleState();
+        auto fill=toggled?juce::Colour(0xff342044):juce::Colour(0xff17151e);
+        if(down) fill=juce::Colour(0xff56366d);
+        else if(highlighted) fill=toggled?juce::Colour(0xff49305c):juce::Colour(0xff26212e);
+        g.setColour(fill); g.fillRoundedRectangle(r,5.0f);
+        g.setColour(toggled?juce::Colour(0xffbd8bf0):juce::Colour(0xff393441));
+        g.drawRoundedRectangle(r,5.0f,toggled?1.35f:0.8f);
+        if(toggled){g.setColour(juce::Colour(0xffc99af8).withAlpha(0.16f));g.fillRoundedRectangle(r.reduced(2.0f),4.0f);}
+    }
+    void drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool) override {
+        auto c=button.getToggleState()?juce::Colour(0xfffff4ff):juce::Colour(0xffc9c1d0);
+        g.setColour(c);g.setFont(juce::Font(juce::FontOptions(9.5f,juce::Font::bold)));
+        g.drawFittedText(button.getButtonText(),button.getLocalBounds().reduced(5,1),juce::Justification::centred,1);
+    }
+    void drawComboBox(juce::Graphics& g,int w,int h,bool,bool,int,int,int,int,juce::ComboBox&) override {
+        auto r=juce::Rectangle<float>(0.5f,0.5f,(float)w-1.0f,(float)h-1.0f);
+        g.setColour(juce::Colour(0xff121018));g.fillRoundedRectangle(r,4.0f);
+        g.setColour(juce::Colour(0xff4a3a55));g.drawRoundedRectangle(r,4.0f,0.8f);
+        juce::Path arrow;const float x=w-13.0f,y=h*0.5f;
+        arrow.startNewSubPath(x-3.0f,y-1.5f);arrow.lineTo(x,y+2.0f);arrow.lineTo(x+3.0f,y-1.5f);
+        g.setColour(juce::Colour(0xffbd8bf0));g.strokePath(arrow,juce::PathStrokeType(1.2f));
+    }
+    void drawLinearSlider(juce::Graphics& g,int x,int y,int w,int h,float pos,float,float,
+                          juce::Slider::SliderStyle,juce::Slider&) override {
+        const float cy=y+h*0.5f;
+        g.setColour(juce::Colour(0xff292431));g.fillRoundedRectangle((float)x,cy-2.0f,(float)w,4.0f,2.0f);
+        g.setColour(juce::Colour(0xffa76cdb));g.fillRoundedRectangle((float)x,cy-2.0f,juce::jmax(0.0f,pos-(float)x),4.0f,2.0f);
+        g.setColour(juce::Colour(0xfff0ddff));g.fillEllipse(pos-4.0f,cy-4.0f,8.0f,8.0f);
+    }
+};
+
 class NocturneKnobLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
     void setImages(juce::Image on, juce::Image off) { knobOn = std::move(on); knobOff = std::move(off); }
@@ -58,7 +94,7 @@ private:
     NocturneEQAudioProcessor& processor;
     Graph graph;
     juce::Image logoImage;
-    NocturneKnobLookAndFeel knobLookAndFeel;
+    NocturneInterfaceLookAndFeel interfaceLookAndFeel;\n    NocturneKnobLookAndFeel knobLookAndFeel;
     juce::ImageComponent logo;
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
     juce::ComboBox bandPicker, type, channelMode, bandChannel, analyzerSource, analyzerSmoothing, slope, phaseMode;

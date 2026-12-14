@@ -39,6 +39,8 @@ public:
     float getResponseDbAt(float frequencyHz) const noexcept;
     float getInputPeak() const noexcept { return inputPeak.load(std::memory_order_relaxed); }
     float getOutputPeak() const noexcept { return outputPeak.load(std::memory_order_relaxed); }
+    float getInputChannelPeak(int channel) const noexcept { return inputChannelPeak[(size_t)juce::jlimit(0, 1, channel)].load(std::memory_order_relaxed); }
+    float getOutputChannelPeak(int channel) const noexcept { return outputChannelPeak[(size_t)juce::jlimit(0, 1, channel)].load(std::memory_order_relaxed); }
     std::atomic<float>* globalBypass = nullptr;
     std::atomic<float>* outputGainDb = nullptr;
     std::atomic<float>* globalChannelMode = nullptr;

@@ -40,7 +40,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     dynThreshold.setTooltip("Dynamic detector threshold in dBFS.");dynRange.setTooltip("Dynamic gain range in dB.");dynAttack.setTooltip("Dynamic detector attack in milliseconds.");dynRelease.setTooltip("Dynamic detector release in milliseconds.");
     type.addItemList({"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"},1);addAndMakeVisible(type);
     channelMode.addItemList({"STEREO","MID","SIDE","LEFT","RIGHT"},1);addAndMakeVisible(channelMode);
-    analyzerSource.addItemList({"PRE EQ","POST EQ"},1);analyzerSource.setTooltip("Choose whether the live spectrum analyzes the signal before or after NOCTURNE EQ processing.");addAndMakeVisible(analyzerSource);
+    analyzerSource.addItemList({"PRE EQ","POST EQ","EXTERNAL SC"},1);analyzerSource.setTooltip("Choose the live spectrum source: before EQ, after EQ, or the external sidechain input.");addAndMakeVisible(analyzerSource);
     slope.addItemList({"12 dB/oct","24 dB/oct","36 dB/oct","48 dB/oct"},1);slope.setTooltip("Select 12, 24, 36 or 48 dB/octave roll-off for low-cut and high-cut filters.");addAndMakeVisible(slope);
     bandChannel.addItemList({"FOLLOW GLOBAL","ALL CHANNELS","LEFT","RIGHT","CHANNEL 1","CHANNEL 2","CHANNEL 3","CHANNEL 4","CHANNEL 5","CHANNEL 6","CHANNEL 7","CHANNEL 8","CHANNEL 9","CHANNEL 10","CHANNEL 11","CHANNEL 12","CHANNEL 13","CHANNEL 14","CHANNEL 15","CHANNEL 16"},1);bandChannel.setTooltip("Route this band to all channels, left/right, or an individual channel in a discrete multichannel layout.");addAndMakeVisible(bandChannel);
     channelMode.setTooltip("Process the stereo signal, Mid, Side, Left or Right channel.");

@@ -95,7 +95,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     freezeSpectrum.onClick=[this]{spectrumFrozen=freezeSpectrum.getToggleState();if(spectrumFrozen)for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)frozenSpectrum[(size_t)i]=processor.getSpectrumBin(i);graph.repaint();};
     sketch.onClick=[this]{sketchEnabled=sketch.getToggleState();sketchPoints.clear();graph.repaint();};
     abButton.onClick=[this]{toggleAB();};
-    selectBand(0);startTimerHz(60);
+    selectBand(0);startTimerHz(30);
 }
 NocturneEQAudioProcessorEditor::~NocturneEQAudioProcessorEditor(){stopTimer();for(auto* s:{&freq,&gain,&q,&output})s->setLookAndFeel(nullptr);setLookAndFeel(nullptr);}
 float NocturneEQAudioProcessorEditor::frequencyToX(float f)const{

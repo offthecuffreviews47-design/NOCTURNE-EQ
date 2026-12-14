@@ -1,4 +1,5 @@
 #include <vector>
+#include <limits>
 #include "PluginEditor.h"
 #include "BinaryData.h"
 

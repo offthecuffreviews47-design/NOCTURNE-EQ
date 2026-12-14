@@ -369,7 +369,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     matchButton.setBounds(tools.removeFromLeft(106).reduced(3,2));
 
     graph.setBounds(juce::Rectangle<int>(getWidth()/2-410,174,820,258));
-    auto selectors=juce::Rectangle<int>(getWidth()/2-410,440,820,34);
+    auto selectors=juce::Rectangle<int>(getWidth()/2-364,440,728,34);
     bandLabel.setBounds(selectors.removeFromLeft(66).reduced(2,2));
     bandPicker.setBounds(selectors.removeFromLeft(74).reduced(2,2));
     active.setBounds(selectors.removeFromLeft(72).reduced(2,2));

@@ -368,12 +368,12 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
     if(backgroundImage.isValid()) { g.drawImageWithin(backgroundImage,0,0,getWidth(),getHeight(),juce::RectanglePlacement::stretchToFit); g.setColour(juce::Colour(0xff07040d).withAlpha(0.18f)); g.fillRect(getLocalBounds()); }
     g.setColour(juce::Colour(0xff59416b).withAlpha(0.48f));
     g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(5.0f),10.0f,1.0f);
-    if(vineFrame) vineFrame->drawWithin(g,juce::Rectangle<float>(getWidth()*0.045f,2.0f,getWidth()*0.91f,150.0f),juce::RectanglePlacement::centred,0.94f);
+    if(vineFrame) vineFrame->drawWithin(g,juce::Rectangle<float>(getWidth()*0.025f,0.0f,getWidth()*0.95f,166.0f),juce::RectanglePlacement::centred,0.94f);
 }
 void NocturneEQAudioProcessorEditor::resized(){
     auto area=getLocalBounds().reduced(14);
-    area.removeFromTop(146);
-    logo.setBounds(juce::Rectangle<int>(getWidth()/2-370,0,740,146));
+    area.removeFromTop(160);
+    logo.setBounds(juce::Rectangle<int>(getWidth()/2-425,0,850,160));
 
     auto actionRow=area.removeFromTop(28);
     auto actionGroup=actionRow.withSizeKeepingCentre(360,28);
@@ -394,7 +394,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     matchButton.setBounds(tools.removeFromLeft(88).reduced(2,1));
 
     // Analyzer sits slightly right of centre, with matched stereo meters at both edges.
-    graph.setBounds(juce::Rectangle<int>(getWidth()/2-285,178,650,246));
+    graph.setBounds(juce::Rectangle<int>(getWidth()/2-285,192,650,232));
 
     // All band and analyzer dropdowns are grouped directly below the graph.
     auto selectors=juce::Rectangle<int>(getWidth()/2-390,430,780,30);

@@ -19,7 +19,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return JucePlugin_Name; }
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
@@ -43,6 +43,7 @@ public:
     std::atomic<float>* outputGainDb = nullptr;
     std::atomic<float>* globalChannelMode = nullptr;
     std::atomic<float>* analyzerSource = nullptr;
+    std::atomic<int> learnedMidiCC{-1}, midiCCValue{-1}, midiCCCounter{0};
 private:
     struct Coefficients { float b0=1, b1=0, b2=0, a1=0, a2=0; };
     struct ChannelState {

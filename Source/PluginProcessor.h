@@ -47,6 +47,7 @@ public:
     std::atomic<float>* analyzerSource = nullptr;
     std::atomic<float>* analyzerSmoothing = nullptr;
     std::atomic<float>* phaseMode = nullptr;
+    std::atomic<bool> analyzerEnabled{true};
     std::atomic<int> learnedMidiCC{-1}, midiCCValue{-1}, midiCCCounter{0};
 private:
     struct Coefficients { float b0=1, b1=0, b2=0, a1=0, a2=0; };

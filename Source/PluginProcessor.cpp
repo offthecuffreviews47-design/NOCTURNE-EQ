@@ -5,7 +5,7 @@ namespace {
 juce::String pid(int b,const juce::String& s){ return "band"+juce::String(b+1)+"_"+s; }
 }
 NocturneEQAudioProcessor::NocturneEQAudioProcessor()
- : AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),
+ : AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withInput("Sidechain",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),
    parameters(*this,nullptr,"NOCTURNE_EQ_STATE",createParameterLayout())
 {
  globalBypass=parameters.getRawParameterValue("global_bypass");
@@ -27,7 +27,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
  p.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"midi_cc",1},"MIDI CC",-1,127,-1));
  p.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"midi_band",1},"MIDI Band",0,47,0));
  p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"channel_mode",1},"Channel Mode",juce::StringArray{"Stereo","Mid","Side","Left","Right"},0));
- p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"analyzer_source",1},"Analyzer Source",juce::StringArray{"Pre EQ","Post EQ"},0));
+ p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"analyzer_source",1},"Analyzer Source",juce::StringArray{"Pre EQ","Post EQ","External Sidechain"},0));
  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"output_gain",1},"Output Gain",juce::NormalisableRange<float>(-24.0f,12.0f,0.01f),0.0f,juce::AudioParameterFloatAttributes().withLabel("dB")));
  for(int i=0;i<bandCount;++i){
   const auto n="Band "+juce::String(i+1)+" ";
@@ -54,7 +54,7 @@ void NocturneEQAudioProcessor::prepareToPlay(double sr,int){
 }
 void NocturneEQAudioProcessor::releaseResources(){for(auto& b:bands)for(auto& channel:b.stageState)for(auto& s:channel)s.reset();}
 bool NocturneEQAudioProcessor::isBusesLayoutSupported(const BusesLayout& l)const{
- const auto& in=l.getMainInputChannelSet(); return in==l.getMainOutputChannelSet()&&(in==juce::AudioChannelSet::mono()||in==juce::AudioChannelSet::stereo()||in==juce::AudioChannelSet::discreteChannels(maxAudioChannels));
+ const auto& in=l.getMainInputChannelSet(); const auto& side=l.getChannelSet(true,1); const bool sideOk=side.isDisabled()||side==juce::AudioChannelSet::mono()||side==juce::AudioChannelSet::stereo(); return sideOk&&in==l.getMainOutputChannelSet()&&(in==juce::AudioChannelSet::mono()||in==juce::AudioChannelSet::stereo()||in==juce::AudioChannelSet::discreteChannels(maxAudioChannels));
 }
 NocturneEQAudioProcessor::Coefficients NocturneEQAudioProcessor::makeCoefficients(double sr,float freq,float gain,float q,int type)noexcept{
  const double f=juce::jlimit(10.0,sr*0.45,(double)freq), Q=juce::jlimit(0.1,18.0,(double)q);
@@ -147,7 +147,8 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  const int mappedCC=juce::roundToInt(parameters.getRawParameterValue("midi_cc")->load(std::memory_order_relaxed));
  for(const auto metadata:midiMessages){const auto message=metadata.getMessage();if(!message.isController())continue;const int cc=message.getControllerNumber(),value=message.getControllerValue();if(learning){learnedMidiCC.store(cc,std::memory_order_relaxed);midiCCValue.store(value,std::memory_order_relaxed);midiCCCounter.fetch_add(1,std::memory_order_relaxed);break;}if(mappedCC>=0&&cc==mappedCC){midiCCValue.store(value,std::memory_order_relaxed);midiCCCounter.fetch_add(1,std::memory_order_relaxed);}}
  juce::ScopedNoDenormals guard;
- const int channels=juce::jmin(maxAudioChannels,getTotalNumInputChannels());
+ const int channels=juce::jmin(maxAudioChannels,getChannelCountOfBus(true,0));
+ auto sidechainBuffer=getBusBuffer(buffer,true,1);const int sidechainChannels=sidechainBuffer.getNumChannels();
  const bool bypassed=globalBypass && globalBypass->load(std::memory_order_relaxed)>0.5f;
  int mode=globalChannelMode?juce::roundToInt(globalChannelMode->load(std::memory_order_relaxed)):0;
  if(channels<2)mode=0;
@@ -162,7 +163,9 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
    inPeak=juce::jmax(inPeak,std::abs(left[i]));
    if(right!=nullptr)inPeak=juce::jmax(inPeak,std::abs(right[i]));
   }
-  if(!analyzerSource || analyzerSource->load(std::memory_order_relaxed)<0.5f) pushAnalyserSamples(left,right,n);
+  const int analyzerMode=analyzerSource?juce::roundToInt(analyzerSource->load(std::memory_order_relaxed)):0;
+  if(analyzerMode==0)pushAnalyserSamples(left,right,n);
+  else if(analyzerMode==2&&sidechainChannels>0)pushAnalyserSamples(sidechainBuffer.getReadPointer(0),sidechainChannels>1?sidechainBuffer.getReadPointer(1):nullptr,n);
  }
  // Convert to an orthonormal Mid/Side working pair before filtering.
  if(channels==2&&(mode==1||mode==2)){
@@ -180,7 +183,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
     const int bandMode=b.channel?juce::roundToInt(b.channel->load(std::memory_order_relaxed)):0;
     const bool processBand=(bandMode==0?processThisChannel:(bandMode==1?true:(bandMode==2?ch==0:(bandMode==3?ch==1:ch==bandMode-4))));
     if(!processBand)continue;
-    if(b.dynamicEnabled && b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f){const float magnitude=std::abs(b.detectorState[(size_t)ch].process(x,b.detectorCoefficients));const float ms=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;const float rs=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;const float ca=std::exp(-1.0f/(float)(currentSampleRate*ms));const float cr=std::exp(-1.0f/(float)(currentSampleRate*rs));float& env=b.detectorEnvelope[(size_t)ch];env=(magnitude>env?ca:cr)*env+(1.0f-(magnitude>env?ca:cr))*magnitude;}
+    if(b.dynamicEnabled && b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f){const float detectorInput=sidechainChannels>0?sidechainBuffer.getReadPointer(juce::jmin(ch,sidechainChannels-1))[i]:x;const float magnitude=std::abs(b.detectorState[(size_t)ch].process(detectorInput,b.detectorCoefficients));const float ms=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;const float rs=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;const float ca=std::exp(-1.0f/(float)(currentSampleRate*ms));const float cr=std::exp(-1.0f/(float)(currentSampleRate*rs));float& env=b.detectorEnvelope[(size_t)ch];env=(magnitude>env?ca:cr)*env+(1.0f-(magnitude>env?ca:cr))*magnitude;}
     constexpr float smooth=0.0025f;
     for(int stage=0;stage<b.activeStages;++stage){ auto& sc=b.current[(size_t)stage];const auto& st=b.target[(size_t)stage];sc.b0+=(st.b0-sc.b0)*smooth;sc.b1+=(st.b1-sc.b1)*smooth;sc.b2+=(st.b2-sc.b2)*smooth;sc.a1+=(st.a1-sc.a1)*smooth;sc.a2+=(st.a2-sc.a2)*smooth;x=b.stageState[(size_t)ch][(size_t)stage].process(x,sc); }
    }
@@ -194,7 +197,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
   for(int i=0;i<n;++i){const float mid=left[i],side=right[i];left[i]=(mid+side)*k;right[i]=(mid-side)*k;}
  }
  for(int ch=0;ch<channels;++ch){const auto* d=buffer.getReadPointer(ch);for(int i=0;i<n;++i)outPeak=juce::jmax(outPeak,std::abs(d[i]));}
- if(analyzerSource && analyzerSource->load(std::memory_order_relaxed)>=0.5f && channels>0){
+ if(analyzerMode==1&&channels>0){
   const auto* postLeft=buffer.getReadPointer(0);
   const auto* postRight=channels>1?buffer.getReadPointer(1):nullptr;
   pushAnalyserSamples(postLeft,postRight,n);

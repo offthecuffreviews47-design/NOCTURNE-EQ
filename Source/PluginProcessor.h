@@ -67,6 +67,8 @@ private:
         std::array<float,maxAudioChannels> detectorEnvelope{};
         std::array<ChannelState,maxAudioChannels> detectorState{};
         Coefficients detectorCoefficients{};
+        float attackCoefficient=0.0f, releaseCoefficient=0.0f;
+        bool dynamicActive=false;
         std::array<Coefficients,4> current{}, target{};
         std::array<std::array<ChannelState,4>,maxAudioChannels> stageState{};
         int activeStages=1;

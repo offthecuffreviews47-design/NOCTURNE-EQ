@@ -178,8 +178,21 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  int mode=globalChannelMode?juce::roundToInt(globalChannelMode->load(std::memory_order_relaxed)):0;
  if(channels<2)mode=0;
  for(int c=getTotalNumInputChannels();c<getTotalNumOutputChannels();++c)buffer.clear(c,0,buffer.getNumSamples());
- if(!bypassed)for(auto& b:bands)updateBand(b);
  const int n=buffer.getNumSamples();
+ const int currentPhaseMode=phaseMode?juce::roundToInt(phaseMode->load(std::memory_order_relaxed)):0;
+ if(!bypassed&&currentPhaseMode==1){
+  for(int ch=0;ch<channels;++ch){const auto* mainInput=buffer.getReadPointer(ch);const auto* detectorInput=sidechainChannels>0?sidechainBuffer.getReadPointer(juce::jmin(ch,sidechainChannels-1)):mainInput;
+   for(auto& b:bands)if(b.dynamicEnabled&&b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f){
+    const float attackSeconds=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;
+    const float releaseSeconds=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;
+    const float attackCoeff=std::exp(-1.0f/(float)(currentSampleRate*attackSeconds));
+    const float releaseCoeff=std::exp(-1.0f/(float)(currentSampleRate*releaseSeconds));
+    float& env=b.detectorEnvelope[(size_t)ch];
+    for(int i=0;i<n;++i){const float magnitude=std::abs(b.detectorState[(size_t)ch].process(detectorInput[i],b.detectorCoefficients));const float coeff=magnitude>env?attackCoeff:releaseCoeff;env=coeff*env+(1.0f-coeff)*magnitude;}
+   }
+  }
+ }
+ if(!bypassed)for(auto& b:bands)updateBand(b);
  float inPeak=0.0f,outPeak=0.0f;
  if(channels>0){
   const auto* left=buffer.getReadPointer(0);
@@ -198,7 +211,6 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
   constexpr float k=0.70710678118f;
   for(int i=0;i<n;++i){const float l=left[i],r=right[i];left[i]=(l+r)*k;right[i]=(l-r)*k;}
  }
- int currentPhaseMode=phaseMode?juce::roundToInt(phaseMode->load(std::memory_order_relaxed)):0;
  if(currentPhaseMode!=lastPhaseMode){lastPhaseMode=currentPhaseMode;linearPhaseDirty.store(true,std::memory_order_relaxed);setLatencySamples(currentPhaseMode==1?linearPhaseTaps/2:0);}
  if(!bypassed&&currentPhaseMode==1&&linearPhaseDirty.load(std::memory_order_relaxed))rebuildLinearPhaseKernel();
  const float outGain=bypassed?1.0f:juce::Decibels::decibelsToGain(outputGainDb?outputGainDb->load(std::memory_order_relaxed):0.0f);

@@ -94,7 +94,8 @@ private:
     NocturneEQAudioProcessor& processor;
     Graph graph;
     juce::Image logoImage;
-    NocturneInterfaceLookAndFeel interfaceLookAndFeel;\n    NocturneKnobLookAndFeel knobLookAndFeel;
+    NocturneInterfaceLookAndFeel interfaceLookAndFeel;
+    NocturneKnobLookAndFeel knobLookAndFeel;
     juce::ImageComponent logo;
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
     juce::ComboBox bandPicker, type, channelMode, bandChannel, analyzerSource, analyzerSmoothing, slope, phaseMode;

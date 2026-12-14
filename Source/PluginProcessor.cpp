@@ -197,13 +197,16 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
   constexpr float k=0.70710678118f;
   for(int i=0;i<n;++i){const float l=left[i],r=right[i];left[i]=(l+r)*k;right[i]=(l-r)*k;}
  }
+ int currentPhaseMode=phaseMode?juce::roundToInt(phaseMode->load(std::memory_order_relaxed)):0;
+ if(currentPhaseMode!=lastPhaseMode){lastPhaseMode=currentPhaseMode;linearPhaseDirty.store(true,std::memory_order_relaxed);setLatencySamples(currentPhaseMode==1?linearPhaseTaps/2:0);}
+ if(!bypassed&&currentPhaseMode==1&&linearPhaseDirty.load(std::memory_order_relaxed))rebuildLinearPhaseKernel();
  const float outGain=bypassed?1.0f:juce::Decibels::decibelsToGain(outputGainDb?outputGainDb->load(std::memory_order_relaxed):0.0f);
  for(int ch=0;ch<channels;++ch){
   const bool processThisChannel=(mode==0)||(mode==1&&ch==0)||(mode==2&&ch==1)||(mode==3&&ch==0)||(mode==4&&ch==1);
   auto* d=buffer.getWritePointer(ch);
   for(int i=0;i<n;++i){
    float x=d[i];
-   if(!bypassed)for(auto& b:bands)if(b.wasEnabled){
+   if(!bypassed&&currentPhaseMode==0)for(auto& b:bands)if(b.wasEnabled){
     const int bandMode=b.channel?juce::roundToInt(b.channel->load(std::memory_order_relaxed)):0;
     const bool processBand=(bandMode==0?processThisChannel:(bandMode==1?true:(bandMode==2?ch==0:(bandMode==3?ch==1:ch==bandMode-4))));
     if(!processBand)continue;
@@ -211,6 +214,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
     constexpr float smooth=0.0025f;
     for(int stage=0;stage<b.activeStages;++stage){ auto& sc=b.current[(size_t)stage];const auto& st=b.target[(size_t)stage];sc.b0+=(st.b0-sc.b0)*smooth;sc.b1+=(st.b1-sc.b1)*smooth;sc.b2+=(st.b2-sc.b2)*smooth;sc.a1+=(st.a1-sc.a1)*smooth;sc.a2+=(st.a2-sc.a2)*smooth;x=b.stageState[(size_t)ch][(size_t)stage].process(x,sc); }
    }
+   if(!bypassed&&currentPhaseMode==1){auto& history=linearPhaseHistory[(size_t)ch];int& write=linearPhaseWrite[(size_t)ch];history[(size_t)write]=x;float y=0.0f;for(int tap=0;tap<linearPhaseTaps;++tap){int index=write-tap;if(index<0)index+=linearPhaseTaps;y+=linearPhaseKernel[(size_t)tap]*history[(size_t)index];}x=y;write=(write+1)%linearPhaseTaps;}
    d[i]=x*outGain;
   }
  }

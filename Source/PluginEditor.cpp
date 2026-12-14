@@ -33,6 +33,8 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
         s->setColour(juce::Slider::textBoxOutlineColourId,grid);addAndMakeVisible(*s);
     }
     freq.setNumDecimalPlacesToDisplay(1);gain.setNumDecimalPlacesToDisplay(1);q.setNumDecimalPlacesToDisplay(2);output.setNumDecimalPlacesToDisplay(1);
+    midiLearn.setButtonText("MIDI LEARN");midiLearn.setColour(juce::ToggleButton::textColourId,text);midiLearn.setTooltip("Enable MIDI Learn, then move a MIDI CC control to assign it to this band gain.");addAndMakeVisible(midiLearn);
+    midiLearn.onClick=[this]{auto* p=processor.parameters.getParameter("midi_learn");p->setValueNotifyingHost(midiLearn.getToggleState()?1.0f:0.0f);};
     dynamicBand.setButtonText("DYNAMIC");dynamicBand.setColour(juce::ToggleButton::textColourId,text);dynamicBand.setTooltip("Enable level-dependent dynamic gain for this EQ band.");addAndMakeVisible(dynamicBand);
     for(auto* ds:{&dynThreshold,&dynRange,&dynAttack,&dynRelease}){ds->setSliderStyle(juce::Slider::LinearHorizontal);ds->setTextBoxStyle(juce::Slider::TextBoxRight,false,58,18);ds->setColour(juce::Slider::textBoxTextColourId,text);ds->setColour(juce::Slider::textBoxBackgroundColourId,panel2);addAndMakeVisible(*ds);}
     dynThreshold.setTooltip("Dynamic detector threshold in dBFS.");dynRange.setTooltip("Dynamic gain range in dB.");dynAttack.setTooltip("Dynamic detector attack in milliseconds.");dynRelease.setTooltip("Dynamic detector release in milliseconds.");
@@ -85,6 +87,7 @@ void NocturneEQAudioProcessorEditor::selectBand(int b){
     selected=juce::jlimit(0,NocturneEQAudioProcessor::bandCount-1,b);bandPicker.setSelectedId(selected+1,juce::dontSendNotification);
     fa.reset();ga.reset();qa.reset();ta.reset();ea.reset();bandChannelAttach.reset();slopeAttach.reset();dynamicAttach.reset();thresholdAttach.reset();rangeAttach.reset();attackAttach.reset();releaseAttach.reset();
     bandLabel.setText("BAND "+juce::String(selected+1),juce::dontSendNotification);
+    if(auto* p=processor.parameters.getParameter("midi_band"))p->setValueNotifyingHost(p->convertTo0to1((float)selected));
     fa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"frequency"),freq);
     ga=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"gain"),gain);
     qa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"q"),q);
@@ -324,7 +327,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     type.setBounds(left.removeFromTop(29).reduced(1));
     bandChannel.setBounds(left.removeFromTop(25).reduced(1));
     slope.setBounds(left.removeFromTop(25).reduced(1));
-    dynamicBand.setBounds(left.removeFromTop(24).reduced(1));
+    dynamicBand.setBounds(left.removeFromTop(24).reduced(1));midiLearn.setBounds(left.removeFromTop(24).reduced(1));
     dynThreshold.setBounds(left.removeFromTop(22).reduced(1));dynRange.setBounds(left.removeFromTop(22).reduced(1));dynAttack.setBounds(left.removeFromTop(22).reduced(1));dynRelease.setBounds(left.removeFromTop(22).reduced(1));
     auto dial=[&](juce::Label& label,juce::Slider& slider,int width){
         auto cell=row.removeFromLeft(width);
@@ -370,6 +373,8 @@ void NocturneEQAudioProcessorEditor::matchSpectrum(){
     graph.repaint();
 }
 void NocturneEQAudioProcessorEditor::timerCallback(){
+    const int learned=processor.learnedMidiCC.load(std::memory_order_relaxed);if(learned>=0&&learned!=lastLearnedCC){lastLearnedCC=learned;auto* cc=processor.parameters.getParameter("midi_cc");cc->setValueNotifyingHost(cc->convertTo0to1((float)learned));auto* learn=processor.parameters.getParameter("midi_learn");learn->setValueNotifyingHost(0.0f);midiLearn.setToggleState(false,juce::dontSendNotification);}
+    const int midiCounter=processor.midiCCCounter.load(std::memory_order_relaxed);if(midiCounter!=lastMidiCounter){lastMidiCounter=midiCounter;const int value=processor.midiCCValue.load(std::memory_order_relaxed);const int band=juce::roundToInt(processor.parameters.getRawParameterValue("midi_band")->load());if(value>=0){auto* gainParam=processor.parameters.getParameter(key(band,"gain"));gainParam->setValueNotifyingHost(gainParam->convertTo0to1(juce::jmap((float)value,0.0f,127.0f,-24.0f,24.0f)));}}
     if(++historyTick>=12){historyTick=0;const auto state=processor.parameters.copyState();const auto xml=state.toXmlString();if(xml!=lastStateXml){undoStates.push_back(juce::ValueTree::fromXml(juce::XmlDocument::parse(lastStateXml)));if(undoStates.size()>80)undoStates.erase(undoStates.begin());redoStates.clear();lastStateXml=xml;}}
     if(!spectrumFrozen)for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i){const float v=processor.getSpectrumBin(i);peakHold[(size_t)i]=juce::jmax(v,peakHold[(size_t)i]*0.985f);}
     graph.repaint();

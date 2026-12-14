@@ -77,9 +77,16 @@ NocturneEQAudioProcessor::Coefficients NocturneEQAudioProcessor::makeCoefficient
 }
 void NocturneEQAudioProcessor::updateBand(Band& b)noexcept{
  const bool en=b.enabled->load(std::memory_order_relaxed)>0.5f;
- if(!en){ if(b.wasEnabled)for(auto& channel:b.stageState)for(auto& s:channel)s.reset(); b.wasEnabled=false; return; }
+ if(!en){ if(b.wasEnabled)for(auto& channel:b.stageState)for(auto& s:channel)s.reset(); b.wasEnabled=false; b.dynamicActive=false; return; }
  float detector=0.0f;for(float e:b.detectorEnvelope)detector=juce::jmax(detector,e);
  const bool dynamic=b.dynamicEnabled && b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f;
+ b.dynamicActive=dynamic;
+ if(dynamic){
+  const float attackSeconds=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;
+  const float releaseSeconds=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;
+  b.attackCoefficient=std::exp(-1.0f/(float)(currentSampleRate*attackSeconds));
+  b.releaseCoefficient=std::exp(-1.0f/(float)(currentSampleRate*releaseSeconds));
+ }
  const float threshold=b.threshold?b.threshold->load(std::memory_order_relaxed):-24.0f;
  const float range=b.range?b.range->load(std::memory_order_relaxed):-6.0f;
  const float level=juce::Decibels::gainToDecibels(detector, -120.0f);
@@ -189,16 +196,25 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  const int n=buffer.getNumSamples();
  const int analyzerMode=analyzerSource?juce::roundToInt(analyzerSource->load(std::memory_order_relaxed)):0;
  const int currentPhaseMode=phaseMode?juce::roundToInt(phaseMode->load(std::memory_order_relaxed)):0;
- if(!bypassed)for(auto& b:bands)updateBand(b);
+ std::array<Band*,bandCount> activeBands{};
+ int activeBandCount=0;
+ if(!bypassed)for(auto& b:bands){
+  updateBand(b);
+  if(b.wasEnabled)activeBands[(size_t)activeBandCount++]=&b;
+ }
  if(!bypassed&&currentPhaseMode==1){
-  for(int ch=0;ch<channels;++ch){const auto* mainInput=mainOutputBuffer.getReadPointer(ch);const auto* detectorInput=sidechainChannels>0?sidechainBuffer.getReadPointer(juce::jmin(ch,sidechainChannels-1)):mainInput;
-   for(auto& b:bands)if(b.dynamicEnabled&&b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f){
-    const float attackSeconds=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;
-    const float releaseSeconds=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;
-    const float attackCoeff=std::exp(-1.0f/(float)(currentSampleRate*attackSeconds));
-    const float releaseCoeff=std::exp(-1.0f/(float)(currentSampleRate*releaseSeconds));
+  for(int ch=0;ch<channels;++ch){
+   const auto* mainInput=mainOutputBuffer.getReadPointer(ch);
+   const auto* detectorInput=sidechainChannels>0?sidechainBuffer.getReadPointer(juce::jmin(ch,sidechainChannels-1)):mainInput;
+   for(int bandIndex=0;bandIndex<activeBandCount;++bandIndex){
+    auto& b=*activeBands[(size_t)bandIndex];
+    if(!b.dynamicActive)continue;
     float& env=b.detectorEnvelope[(size_t)ch];
-    for(int i=0;i<n;++i){const float magnitude=std::abs(b.detectorState[(size_t)ch].process(detectorInput[i],b.detectorCoefficients));const float coeff=magnitude>env?attackCoeff:releaseCoeff;env=coeff*env+(1.0f-coeff)*magnitude;}
+    for(int i=0;i<n;++i){
+     const float magnitude=std::abs(b.detectorState[(size_t)ch].process(detectorInput[i],b.detectorCoefficients));
+     const float coeff=magnitude>env?b.attackCoefficient:b.releaseCoefficient;
+     env=coeff*env+(1.0f-coeff)*magnitude;
+    }
    }
   }
  }
@@ -231,11 +247,12 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
   auto* d=mainOutputBuffer.getWritePointer(ch);
   for(int i=0;i<n;++i){
    float x=d[i];
-   if(!bypassed&&currentPhaseMode==0)for(auto& b:bands)if(b.wasEnabled){
+   if(!bypassed&&currentPhaseMode==0)for(int bandIndex=0;bandIndex<activeBandCount;++bandIndex){
+    auto& b=*activeBands[(size_t)bandIndex];
     const int bandMode=b.channel?juce::roundToInt(b.channel->load(std::memory_order_relaxed)):0;
     const bool processBand=(bandMode==0?processThisChannel:(bandMode==1?true:(bandMode==2?ch==0:(bandMode==3?ch==1:ch==bandMode-4))));
     if(!processBand)continue;
-    if(b.dynamicEnabled && b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f){const float detectorInput=sidechainChannels>0?sidechainBuffer.getReadPointer(juce::jmin(ch,sidechainChannels-1))[i]:x;const float magnitude=std::abs(b.detectorState[(size_t)ch].process(detectorInput,b.detectorCoefficients));const float ms=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;const float rs=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;const float ca=std::exp(-1.0f/(float)(currentSampleRate*ms));const float cr=std::exp(-1.0f/(float)(currentSampleRate*rs));float& env=b.detectorEnvelope[(size_t)ch];env=(magnitude>env?ca:cr)*env+(1.0f-(magnitude>env?ca:cr))*magnitude;}
+    if(b.dynamicActive){const float detectorInput=sidechainChannels>0?sidechainBuffer.getReadPointer(juce::jmin(ch,sidechainChannels-1))[i]:x;const float magnitude=std::abs(b.detectorState[(size_t)ch].process(detectorInput,b.detectorCoefficients));float& env=b.detectorEnvelope[(size_t)ch];const float coeff=magnitude>env?b.attackCoefficient:b.releaseCoefficient;env=coeff*env+(1.0f-coeff)*magnitude;}
     constexpr float smooth=0.0025f;
     for(int stage=0;stage<b.activeStages;++stage){ auto& sc=b.current[(size_t)stage];const auto& st=b.target[(size_t)stage];sc.b0+=(st.b0-sc.b0)*smooth;sc.b1+=(st.b1-sc.b1)*smooth;sc.b2+=(st.b2-sc.b2)*smooth;sc.a1+=(st.a1-sc.a1)*smooth;sc.a2+=(st.a2-sc.a2)*smooth;x=b.stageState[(size_t)ch][(size_t)stage].process(x,sc); }
    }

@@ -90,7 +90,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     addButton.onClick=[this]{addBandAt({graph.getWidth()*0.5f,graph.getHeight()*0.5f});};
     deleteButton.onClick=[this]{removeSelected();};
     resetButton.onClick=[this]{resetSelected();};
-    analyzer.onClick=[this]{analyzerEnabled=analyzer.getToggleState();graph.repaint();};
+    analyzer.onClick=[this]{analyzerEnabled=analyzer.getToggleState();processor.analyzerEnabled.store(analyzerEnabled,std::memory_order_relaxed);graph.repaint();};
     mixView.onClick=[this]{mixViewEnabled=mixView.getToggleState();graph.repaint();};
     freezeSpectrum.onClick=[this]{spectrumFrozen=freezeSpectrum.getToggleState();if(spectrumFrozen)for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)frozenSpectrum[(size_t)i]=processor.getSpectrumBin(i);graph.repaint();};
     sketch.onClick=[this]{sketchEnabled=sketch.getToggleState();sketchPoints.clear();graph.repaint();};

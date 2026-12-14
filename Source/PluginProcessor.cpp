@@ -12,7 +12,7 @@ NocturneEQAudioProcessor::NocturneEQAudioProcessor()
  outputGainDb=parameters.getRawParameterValue("output_gain");
  globalChannelMode=parameters.getRawParameterValue("channel_mode");
  analyzerSource=parameters.getRawParameterValue("analyzer_source");
- for(int i=0;i<bandCount;++i){ auto& b=bands[(size_t)i]; b.enabled=parameters.getRawParameterValue(pid(i,"enabled")); b.frequency=parameters.getRawParameterValue(pid(i,"frequency")); b.gain=parameters.getRawParameterValue(pid(i,"gain")); b.q=parameters.getRawParameterValue(pid(i,"q")); b.type=parameters.getRawParameterValue(pid(i,"type")); b.channel=parameters.getRawParameterValue(pid(i,"channel")); b.slope=parameters.getRawParameterValue(pid(i,"slope")); }
+ for(int i=0;i<bandCount;++i){ auto& b=bands[(size_t)i]; b.enabled=parameters.getRawParameterValue(pid(i,"enabled")); b.frequency=parameters.getRawParameterValue(pid(i,"frequency")); b.gain=parameters.getRawParameterValue(pid(i,"gain")); b.q=parameters.getRawParameterValue(pid(i,"q")); b.type=parameters.getRawParameterValue(pid(i,"type")); b.channel=parameters.getRawParameterValue(pid(i,"channel")); b.slope=parameters.getRawParameterValue(pid(i,"slope")); b.dynamicEnabled=parameters.getRawParameterValue(pid(i,"dynamic")); b.threshold=parameters.getRawParameterValue(pid(i,"threshold")); b.range=parameters.getRawParameterValue(pid(i,"range")); b.attack=parameters.getRawParameterValue(pid(i,"attack")); b.release=parameters.getRawParameterValue(pid(i,"release")); }
  for(auto& v:spectrum) v.store(0.0f);
  mixHandle = NocturneMixRegistry::registerInstance();
 }
@@ -36,13 +36,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
   p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{pid(i,"type"),1},n+"Type",types,0));
   p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{pid(i,"channel"),1},n+"Channel",bandChannels,0));
   p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{pid(i,"slope"),1},n+"Slope",slopes,0));
+  p.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{pid(i,"dynamic"),1},n+"Dynamic",false));
+  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{pid(i,"threshold"),1},n+"Dynamic Threshold",juce::NormalisableRange<float>(-72.0f,0.0f,0.1f),-24.0f));
+  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{pid(i,"range"),1},n+"Dynamic Range",juce::NormalisableRange<float>(-18.0f,18.0f,0.1f),-6.0f));
+  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{pid(i,"attack"),1},n+"Dynamic Attack",juce::NormalisableRange<float>(0.1f,200.0f,0.1f,0.35f),10.0f));
+  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{pid(i,"release"),1},n+"Dynamic Release",juce::NormalisableRange<float>(5.0f,1000.0f,0.1f,0.35f),120.0f));
  }
  return p;
 }
 NocturneEQAudioProcessor::~NocturneEQAudioProcessor(){ NocturneMixRegistry::unregisterInstance(mixHandle); }
 void NocturneEQAudioProcessor::prepareToPlay(double sr,int){
  currentSampleRate=sr; analysisFifoIndex=0; analysisFifo.fill(0); fftBuffer.fill(0);
- for(auto& b:bands){ for(auto& channel:b.stageState)for(auto& s:channel)s.reset(); b.lastFrequency=-1; b.wasEnabled=false; }
+ for(auto& b:bands){ for(auto& channel:b.stageState)for(auto& s:channel)s.reset(); b.detectorEnvelope.fill(0.0f); b.lastFrequency=-1; b.wasEnabled=false; }
 }
 void NocturneEQAudioProcessor::releaseResources(){for(auto& b:bands)for(auto& channel:b.stageState)for(auto& s:channel)s.reset();}
 bool NocturneEQAudioProcessor::isBusesLayoutSupported(const BusesLayout& l)const{
@@ -66,9 +71,16 @@ NocturneEQAudioProcessor::Coefficients NocturneEQAudioProcessor::makeCoefficient
 void NocturneEQAudioProcessor::updateBand(Band& b)noexcept{
  const bool en=b.enabled->load(std::memory_order_relaxed)>0.5f;
  if(!en){ if(b.wasEnabled)for(auto& channel:b.stageState)for(auto& s:channel)s.reset(); b.wasEnabled=false; return; }
- const float f=b.frequency->load(std::memory_order_relaxed),g=b.gain->load(std::memory_order_relaxed),qv=b.q->load(std::memory_order_relaxed),t=b.type->load(std::memory_order_relaxed),sv=b.slope?b.slope->load(std::memory_order_relaxed):0.0f;
+ float detector=0.0f;for(float e:b.detectorEnvelope)detector=juce::jmax(detector,e);
+ const bool dynamic=b.dynamicEnabled && b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f;
+ const float threshold=b.threshold?b.threshold->load(std::memory_order_relaxed):-24.0f;
+ const float range=b.range?b.range->load(std::memory_order_relaxed):-6.0f;
+ const float level=juce::Decibels::gainToDecibels(detector, -120.0f);
+ const float amount=dynamic?juce::jlimit(0.0f,1.0f,(level-threshold)/18.0f):0.0f;
+ const float dynamicGain=range*amount;
+ const float f=b.frequency->load(std::memory_order_relaxed),g=b.gain->load(std::memory_order_relaxed)+dynamicGain,qv=b.q->load(std::memory_order_relaxed),t=b.type->load(std::memory_order_relaxed),sv=b.slope?b.slope->load(std::memory_order_relaxed):0.0f;
  const int stages=((int)t==1||(int)t==2)?juce::jlimit(1,4,(int)sv+1):1;
- if(!b.wasEnabled||f!=b.lastFrequency||g!=b.lastGain||qv!=b.lastQ||t!=b.lastType||sv!=b.lastSlope){
+ if(!b.wasEnabled||f!=b.lastFrequency||g!=b.lastGain||qv!=b.lastQ||t!=b.lastType||sv!=b.lastSlope||dynamicGain!=b.lastDynamicGain){
   static constexpr float butterworthQ[4][4]={{0.70710678f,0.70710678f,0.70710678f,0.70710678f},{0.5411961f,1.306563f,0.70710678f,0.70710678f},{0.5176381f,0.70710678f,1.931852f,0.70710678f},{0.5097956f,0.6013449f,0.8999762f,2.562915f}};
   b.activeStages=stages;
   for(int stage=0;stage<4;++stage){
@@ -76,7 +88,7 @@ void NocturneEQAudioProcessor::updateBand(Band& b)noexcept{
    b.target[(size_t)stage]=makeCoefficients(currentSampleRate,f,g,stageQ,(int)t);
    if(!b.wasEnabled)b.current[(size_t)stage]=b.target[(size_t)stage];
   }
-  b.lastFrequency=f;b.lastGain=g;b.lastQ=qv;b.lastType=t;b.lastSlope=sv;b.wasEnabled=true;
+  b.lastFrequency=f;b.lastGain=g;b.lastQ=qv;b.lastType=t;b.lastSlope=sv;b.lastDynamicGain=dynamicGain;b.wasEnabled=true;
  }
 }
 void NocturneEQAudioProcessor::pushAnalyserSamples(const float* left,const float* right,int n)noexcept{
@@ -161,6 +173,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
     const int bandMode=b.channel?juce::roundToInt(b.channel->load(std::memory_order_relaxed)):0;
     const bool processBand=(bandMode==0?processThisChannel:(bandMode==1?true:(bandMode==2?ch==0:(bandMode==3?ch==1:ch==bandMode-4))));
     if(!processBand)continue;
+    if(b.dynamicEnabled && b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f){const float magnitude=std::abs(x);const float ms=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;const float rs=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;const float ca=std::exp(-1.0f/(float)(currentSampleRate*ms));const float cr=std::exp(-1.0f/(float)(currentSampleRate*rs));float& env=b.detectorEnvelope[(size_t)ch];env=(magnitude>env?ca:cr)*env+(1.0f-(magnitude>env?ca:cr))*magnitude;}
     constexpr float smooth=0.0025f;
     for(int stage=0;stage<b.activeStages;++stage){ auto& sc=b.current[(size_t)stage];const auto& st=b.target[(size_t)stage];sc.b0+=(st.b0-sc.b0)*smooth;sc.b1+=(st.b1-sc.b1)*smooth;sc.b2+=(st.b2-sc.b2)*smooth;sc.a1+=(st.a1-sc.a1)*smooth;sc.a2+=(st.a2-sc.a2)*smooth;x=b.stageState[(size_t)ch][(size_t)stage].process(x,sc); }
    }

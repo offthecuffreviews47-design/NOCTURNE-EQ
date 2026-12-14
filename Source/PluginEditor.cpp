@@ -422,8 +422,9 @@ void NocturneEQAudioProcessorEditor::resized(){
 
     // Four primary rotary controls are compact and centred beneath the analyzer.
     auto controls=lower.removeFromTop(126);
-    const int dialWidth=juce::jmin(132,controls.getWidth()/4);
-    auto dialRow=controls.withSizeKeepingCentre(dialWidth*4,126);
+    const int dialWidth=juce::jmin(132,(getWidth()-320)/4);
+    auto dialRegion=controls.withWidth(juce::jmax(420,getWidth()-320));
+    auto dialRow=dialRegion.withSizeKeepingCentre(dialWidth*4,126);
     auto dial=[&](juce::Label& label,juce::Slider& slider,const juce::String& caption){
         auto cell=dialRow.removeFromLeft(dialWidth);
         label.setText(caption,juce::dontSendNotification);

@@ -33,6 +33,9 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
         s->setColour(juce::Slider::textBoxOutlineColourId,grid);addAndMakeVisible(*s);
     }
     freq.setNumDecimalPlacesToDisplay(1);gain.setNumDecimalPlacesToDisplay(1);q.setNumDecimalPlacesToDisplay(2);output.setNumDecimalPlacesToDisplay(1);
+    dynamicBand.setButtonText("DYNAMIC");dynamicBand.setColour(juce::ToggleButton::textColourId,text);dynamicBand.setTooltip("Enable level-dependent dynamic gain for this EQ band.");addAndMakeVisible(dynamicBand);
+    for(auto* ds:{&dynThreshold,&dynRange,&dynAttack,&dynRelease}){ds->setSliderStyle(juce::Slider::LinearHorizontal);ds->setTextBoxStyle(juce::Slider::TextBoxRight,false,58,18);ds->setColour(juce::Slider::textBoxTextColourId,text);ds->setColour(juce::Slider::textBoxBackgroundColourId,panel2);addAndMakeVisible(*ds);}
+    dynThreshold.setTooltip("Dynamic detector threshold in dBFS.");dynRange.setTooltip("Dynamic gain range in dB.");dynAttack.setTooltip("Dynamic detector attack in milliseconds.");dynRelease.setTooltip("Dynamic detector release in milliseconds.");
     type.addItemList({"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"},1);addAndMakeVisible(type);
     channelMode.addItemList({"STEREO","MID","SIDE","LEFT","RIGHT"},1);addAndMakeVisible(channelMode);
     analyzerSource.addItemList({"PRE EQ","POST EQ"},1);analyzerSource.setTooltip("Choose whether the live spectrum analyzes the signal before or after NOCTURNE EQ processing.");addAndMakeVisible(analyzerSource);
@@ -77,7 +80,7 @@ float NocturneEQAudioProcessorEditor::xToFrequency(float x)const{
 }
 void NocturneEQAudioProcessorEditor::selectBand(int b){
     selected=juce::jlimit(0,NocturneEQAudioProcessor::bandCount-1,b);bandPicker.setSelectedId(selected+1,juce::dontSendNotification);
-    fa.reset();ga.reset();qa.reset();ta.reset();ea.reset();bandChannelAttach.reset();slopeAttach.reset();
+    fa.reset();ga.reset();qa.reset();ta.reset();ea.reset();bandChannelAttach.reset();slopeAttach.reset();dynamicAttach.reset();thresholdAttach.reset();rangeAttach.reset();attackAttach.reset();releaseAttach.reset();
     bandLabel.setText("BAND "+juce::String(selected+1),juce::dontSendNotification);
     fa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"frequency"),freq);
     ga=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"gain"),gain);
@@ -86,6 +89,11 @@ void NocturneEQAudioProcessorEditor::selectBand(int b){
     ea=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,key(selected,"enabled"),active);
     bandChannelAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,key(selected,"channel"),bandChannel);
     slopeAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,key(selected,"slope"),slope);
+    dynamicAttach=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,key(selected,"dynamic"),dynamicBand);
+    thresholdAttach=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"threshold"),dynThreshold);
+    rangeAttach=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"range"),dynRange);
+    attackAttach=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"attack"),dynAttack);
+    releaseAttach=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"release"),dynRelease);
     graph.repaint();
 }
 int NocturneEQAudioProcessorEditor::hitBand(juce::Point<float> p)const{
@@ -302,7 +310,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     footer.removeFromLeft(12);
     deleteButton.setBounds(footer.removeFromRight(82).reduced(2,5));
     resetButton.setBounds(footer.removeFromRight(82).reduced(2,5));
-    auto controls=area.removeFromBottom(158); // Room for band routing and filter slope controls.
+    auto controls=area.removeFromBottom(258); // Room for band routing and filter slope controls.
     bandLabel.setBounds(controls.removeFromTop(18));
     auto row=controls;
     auto left=row.removeFromLeft(112);
@@ -311,6 +319,8 @@ void NocturneEQAudioProcessorEditor::resized(){
     type.setBounds(left.removeFromTop(29).reduced(1));
     bandChannel.setBounds(left.removeFromTop(25).reduced(1));
     slope.setBounds(left.removeFromTop(25).reduced(1));
+    dynamicBand.setBounds(left.removeFromTop(24).reduced(1));
+    dynThreshold.setBounds(left.removeFromTop(22).reduced(1));dynRange.setBounds(left.removeFromTop(22).reduced(1));dynAttack.setBounds(left.removeFromTop(22).reduced(1));dynRelease.setBounds(left.removeFromTop(22).reduced(1));
     auto dial=[&](juce::Label& label,juce::Slider& slider,int width){
         auto cell=row.removeFromLeft(width);
         label.setBounds(cell.removeFromTop(15));

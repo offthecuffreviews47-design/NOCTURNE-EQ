@@ -58,7 +58,11 @@ private:
         std::atomic<float>* type=nullptr;
         Coefficients current, target;
         std::array<ChannelState,maxAudioChannels> state{};
-        std::atomic<float>* channel = nullptr;
+        std::atomic<float>* channel = nullptr; std::atomic<float>* slope = nullptr;
+        std::array<Coefficients,4> current{}, target{};
+        std::array<std::array<ChannelState,4>,maxAudioChannels> stageState{};
+        int activeStages=1;
+        float lastFrequency=-1, lastGain=999, lastQ=-1, lastType=-1, lastSlope=-1;
         float lastFrequency=-1, lastGain=999, lastQ=-1, lastType=-1;
         bool wasEnabled=false;
     };

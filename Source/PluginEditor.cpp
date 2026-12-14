@@ -315,7 +315,7 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
     // Quiet violet edge-lighting keeps the interface branded without competing with the analyzer.
     g.setColour(juce::Colour(0xff8c58b8).withAlpha(0.24f));
     g.drawHorizontalLine(49,16.0f,(float)getWidth()-16.0f);
-    auto dock=juce::Rectangle<float>(15.0f,(float)getHeight()-190.0f,(float)getWidth()-30.0f,146.0f);
+    auto dock=juce::Rectangle<float>(15.0f,(float)getHeight()-198.0f,(float)getWidth()-30.0f,146.0f);
     g.setColour(juce::Colour(0xff15111c));g.fillRoundedRectangle(dock,7.0f);
     g.setColour(juce::Colour(0xff49365b));g.drawRoundedRectangle(dock,7.0f,1.0f);
     g.setColour(juce::Colour(0xff33263f));g.drawHorizontalLine((int)dock.getY()+34,dock.getX()+8.0f,dock.getRight()-8.0f);

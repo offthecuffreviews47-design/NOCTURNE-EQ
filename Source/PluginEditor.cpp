@@ -403,29 +403,91 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
     g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(5.0f),10.0f,1.0f);
 }
 void NocturneEQAudioProcessorEditor::resized(){
-    // The artwork is a fixed 1040x720 design canvas. Every element scales together
-    // and remains anchored to its original artwork position instead of reflowing.
+    // Fixed artwork canvas: keep the interface aligned to the background while
+    // moving the working surface lower to leave more breathing room for the logo.
     constexpr float designW=1040.0f, designH=720.0f;
     const float scale=juce::jmin((float)getWidth()/designW,(float)getHeight()/designH);
     const int ox=juce::roundToInt(((float)getWidth()-designW*scale)*0.5f);
     const int oy=juce::roundToInt(((float)getHeight()-designH*scale)*0.5f);
     auto b=[&](int x,int y,int w,int h){return juce::Rectangle<int>(ox+juce::roundToInt(x*scale),oy+juce::roundToInt(y*scale),juce::jmax(1,juce::roundToInt(w*scale)),juce::jmax(1,juce::roundToInt(h*scale)));};
-    logo.setBounds(b(190,4,660,90));
-    addButton.setBounds(b(225,98,76,30));bypass.setBounds(b(307,98,76,30));abButton.setBounds(b(389,98,76,30));undoButton.setBounds(b(471,98,76,30));redoButton.setBounds(b(553,98,76,30));bandPreset.setBounds(b(635,98,180,30));
-    analyzer.setBounds(b(183,132,92,30));freezeSpectrum.setBounds(b(280,132,92,30));mixView.setBounds(b(377,132,92,30));sketch.setBounds(b(474,132,92,30));grabButton.setBounds(b(571,132,92,30));captureReferenceButton.setBounds(b(668,132,92,30));matchButton.setBounds(b(765,132,92,30));
-    graph.setBounds(b(110,170,820,246));
-    auto selectors=b(156,424,728,34);
-    bandLabel.setBounds(selectors.removeFromLeft(66).reduced(2,2));bandPicker.setBounds(selectors.removeFromLeft(74).reduced(2,2));active.setBounds(selectors.removeFromLeft(72).reduced(2,2));type.setBounds(selectors.removeFromLeft(100).reduced(2,2));slope.setBounds(selectors.removeFromLeft(92).reduced(2,2));bandChannel.setBounds(selectors.removeFromLeft(142).reduced(2,2));dynamicBand.setBounds(selectors.removeFromLeft(82).reduced(2,2));midiLearn.setBounds(selectors.removeFromLeft(100).reduced(2,2));
-    auto dialRow=b(240,478,560,126);const int dialWidth=140;
-    auto dial=[&](juce::Label& label,juce::Slider& slider,const juce::String& caption){auto cell=dialRow.removeFromLeft(dialWidth);label.setText(caption,juce::dontSendNotification);label.setJustificationType(juce::Justification::centred);label.setBounds(cell.removeFromTop(13).reduced(3,0));slider.setBounds(cell.reduced(3,0));};
-    dial(fLabel,freq,"FREQUENCY");dial(gLabel,gain,"GAIN");dial(qLabel,q,"Q / WIDTH");dial(outLabel,output,"OUTPUT");
+
+    // Larger centered NOCTURNE mark.
+    logo.setBounds(b(170,2,700,112));
+
+    // Upper utility row centered over the graph.
+    addButton.setBounds(b(225,120,76,30));
+    bypass.setBounds(b(307,120,76,30));
+    abButton.setBounds(b(389,120,76,30));
+    undoButton.setBounds(b(471,120,76,30));
+    redoButton.setBounds(b(553,120,76,30));
+    bandPreset.setBounds(b(635,120,180,30));
+
+    // Analyzer / graph action row centered beneath the first row.
+    analyzer.setBounds(b(183,154,92,30));
+    freezeSpectrum.setBounds(b(280,154,92,30));
+    mixView.setBounds(b(377,154,92,30));
+    sketch.setBounds(b(474,154,92,30));
+    grabButton.setBounds(b(571,154,92,30));
+    captureReferenceButton.setBounds(b(668,154,92,30));
+    matchButton.setBounds(b(765,154,92,30));
+
+    graph.setBounds(b(110,192,820,246));
+
+    // Center the band/filter selectors beneath the graph. Dynamic and MIDI Learn
+    // are intentionally reserved for the footer row.
+    auto selectors=b(204,446,632,34);
+    bandLabel.setBounds(selectors.removeFromLeft(66).reduced(2,2));
+    bandPicker.setBounds(selectors.removeFromLeft(74).reduced(2,2));
+    active.setBounds(selectors.removeFromLeft(72).reduced(2,2));
+    type.setBounds(selectors.removeFromLeft(100).reduced(2,2));
+    slope.setBounds(selectors.removeFromLeft(92).reduced(2,2));
+    bandChannel.setBounds(selectors.removeFromLeft(142).reduced(2,2));
+
+    auto dialRow=b(240,500,560,126);
+    const int dialWidth=140;
+    auto dial=[&](juce::Label& label,juce::Slider& slider,const juce::String& caption){
+        auto cell=dialRow.removeFromLeft(dialWidth);
+        label.setText(caption,juce::dontSendNotification);
+        label.setJustificationType(juce::Justification::centred);
+        label.setBounds(cell.removeFromTop(13).reduced(3,0));
+        slider.setBounds(cell.reduced(3,0));
+    };
+    dial(fLabel,freq,"FREQUENCY");
+    dial(gLabel,gain,"GAIN");
+    dial(qLabel,q,"Q / WIDTH");
+    dial(outLabel,output,"OUTPUT");
+
     const bool show=dynamicBand.getToggleState();
-    const int dynX[]={116,311,506,701};juce::Label* labels[]={&dynThresholdLabel,&dynRangeLabel,&dynAttackLabel,&dynReleaseLabel};juce::Slider* sliders[]={&dynThreshold,&dynRange,&dynAttack,&dynRelease};
-    for(int i=0;i<4;++i){labels[i]->setBounds(b(dynX[i],628,180,16));sliders[i]->setBounds(b(dynX[i],644,190,42));labels[i]->setVisible(show);sliders[i]->setVisible(show);}
+    const int dynX[]={116,311,506,701};
+    juce::Label* labels[]={&dynThresholdLabel,&dynRangeLabel,&dynAttackLabel,&dynReleaseLabel};
+    juce::Slider* sliders[]={&dynThreshold,&dynRange,&dynAttack,&dynRelease};
+    for(int i=0;i<4;++i){
+        labels[i]->setBounds(b(dynX[i],648,180,16));
+        sliders[i]->setBounds(b(dynX[i],664,190,22));
+        labels[i]->setVisible(show);
+        sliders[i]->setVisible(show);
+    }
+
     footer.setBounds(b(18,686,190,28));
-    deleteButton.setBounds(b(251,686,70,28));resetButton.setBounds(b(326,686,68,28));phaseMode.setBounds(b(399,686,112,28));analyzerSmoothing.setBounds(b(516,686,66,28));analyzerSource.setBounds(b(587,686,94,28));channelMode.setBounds(b(686,686,104,28));
+    // Footer controls share one centered row; Dynamic and MIDI Learn live here too.
+    int footerX=250;
+    auto footerButton=[&](juce::Component& component,int width){
+        component.setBounds(b(footerX,686,width,28));
+        footerX+=width+5;
+    };
+    footerButton(deleteButton,70);
+    footerButton(resetButton,68);
+    footerButton(phaseMode,112);
+    footerButton(analyzerSmoothing,66);
+    footerButton(analyzerSource,94);
+    footerButton(channelMode,104);
+    footerButton(dynamicBand,82);
+    footerButton(midiLearn,100);
+
     std::array<juce::Component*,6> footerComponents{{&deleteButton,&resetButton,&phaseMode,&analyzerSmoothing,&analyzerSource,&channelMode}};
     for(auto* component : footerComponents) component->setVisible(!show);
+    dynamicBand.setVisible(true);
+    midiLearn.setVisible(true);
 }
 
 void NocturneEQAudioProcessorEditor::undoEdit(){if(undoStates.empty())return;redoStates.push_back(processor.parameters.copyState());auto state=undoStates.back();undoStates.pop_back();processor.parameters.replaceState(state);lastStateXml=processor.parameters.copyState().toXmlString();graph.repaint();}

@@ -11,13 +11,15 @@ NocturneEQAudioProcessor::NocturneEQAudioProcessor()
  globalBypass=parameters.getRawParameterValue("global_bypass");
  outputGainDb=parameters.getRawParameterValue("output_gain");
  globalChannelMode=parameters.getRawParameterValue("channel_mode");
- for(int i=0;i<bandCount;++i){ auto& b=bands[(size_t)i]; b.enabled=parameters.getRawParameterValue(pid(i,"enabled")); b.frequency=parameters.getRawParameterValue(pid(i,"frequency")); b.gain=parameters.getRawParameterValue(pid(i,"gain")); b.q=parameters.getRawParameterValue(pid(i,"q")); b.type=parameters.getRawParameterValue(pid(i,"type")); }
+ for(int i=0;i<bandCount;++i){ auto& b=bands[(size_t)i]; b.enabled=parameters.getRawParameterValue(pid(i,"enabled")); b.frequency=parameters.getRawParameterValue(pid(i,"frequency")); b.gain=parameters.getRawParameterValue(pid(i,"gain")); b.q=parameters.getRawParameterValue(pid(i,"q")); b.type=parameters.getRawParameterValue(pid(i,"type")); b.channel=parameters.getRawParameterValue(pid(i,"channel")); }
  for(auto& v:spectrum) v.store(0.0f);
  mixHandle = NocturneMixRegistry::registerInstance();
 }
 juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::createParameterLayout(){
  juce::AudioProcessorValueTreeState::ParameterLayout p;
  const juce::StringArray types{"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"};
+ juce::StringArray bandChannels{"Follow Global","All Channels","Left","Right"};
+ for(int ch=1;ch<=16;++ch) bandChannels.add("Channel "+juce::String(ch));
  p.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"global_bypass",1},"Global Bypass",false));
  p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"channel_mode",1},"Channel Mode",juce::StringArray{"Stereo","Mid","Side","Left","Right"},0));
  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"output_gain",1},"Output Gain",juce::NormalisableRange<float>(-24.0f,12.0f,0.01f),0.0f,juce::AudioParameterFloatAttributes().withLabel("dB")));
@@ -29,6 +31,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
   p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{pid(i,"gain"),1},n+"Gain",juce::NormalisableRange<float>(-24,24,0.01f),0,juce::AudioParameterFloatAttributes().withLabel("dB")));
   p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{pid(i,"q"),1},n+"Q",juce::NormalisableRange<float>(0.1f,18.0f,0.001f,0.35f),1));
   p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{pid(i,"type"),1},n+"Type",types,0));
+  p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{pid(i,"channel"),1},n+"Channel",bandChannels,0));
  }
  return p;
 }
@@ -39,7 +42,7 @@ void NocturneEQAudioProcessor::prepareToPlay(double sr,int){
 }
 void NocturneEQAudioProcessor::releaseResources(){for(auto& b:bands)for(auto& s:b.state)s.reset();}
 bool NocturneEQAudioProcessor::isBusesLayoutSupported(const BusesLayout& l)const{
- const auto& in=l.getMainInputChannelSet(); return in==l.getMainOutputChannelSet()&&(in==juce::AudioChannelSet::mono()||in==juce::AudioChannelSet::stereo());
+ const auto& in=l.getMainInputChannelSet(); return in==l.getMainOutputChannelSet()&&(in==juce::AudioChannelSet::mono()||in==juce::AudioChannelSet::stereo()||in==juce::AudioChannelSet::discreteChannels(maxAudioChannels));
 }
 NocturneEQAudioProcessor::Coefficients NocturneEQAudioProcessor::makeCoefficients(double sr,float freq,float gain,float q,int type)noexcept{
  const double f=juce::jlimit(10.0,sr*0.45,(double)freq), Q=juce::jlimit(0.1,18.0,(double)q);
@@ -111,7 +114,7 @@ float NocturneEQAudioProcessor::getResponseDbAt(float frequencyHz) const noexcep
 }
 void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer&){
  juce::ScopedNoDenormals guard;
- const int channels=juce::jmin(2,getTotalNumInputChannels());
+ const int channels=juce::jmin(maxAudioChannels,getTotalNumInputChannels());
  const bool bypassed=globalBypass && globalBypass->load(std::memory_order_relaxed)>0.5f;
  int mode=globalChannelMode?juce::roundToInt(globalChannelMode->load(std::memory_order_relaxed)):0;
  if(channels<2)mode=0;
@@ -140,7 +143,10 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
   auto* d=buffer.getWritePointer(ch);
   for(int i=0;i<n;++i){
    float x=d[i];
-   if(!bypassed&&processThisChannel)for(auto& b:bands)if(b.wasEnabled){
+   if(!bypassed)for(auto& b:bands)if(b.wasEnabled){
+    const int bandMode=b.channel?juce::roundToInt(b.channel->load(std::memory_order_relaxed)):0;
+    const bool processBand=(bandMode==0?processThisChannel:(bandMode==1?true:(bandMode==2?ch==0:(bandMode==3?ch==1:ch==bandMode-4))));
+    if(!processBand)continue;
     auto& c=b.current;const auto& t=b.target;constexpr float smooth=0.0025f;
     c.b0+=(t.b0-c.b0)*smooth;c.b1+=(t.b1-c.b1)*smooth;c.b2+=(t.b2-c.b2)*smooth;
     c.a1+=(t.a1-c.a1)*smooth;c.a2+=(t.a2-c.a2)*smooth;

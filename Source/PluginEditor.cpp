@@ -34,6 +34,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     freq.setNumDecimalPlacesToDisplay(1);gain.setNumDecimalPlacesToDisplay(1);q.setNumDecimalPlacesToDisplay(2);output.setNumDecimalPlacesToDisplay(1);
     type.addItemList({"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"},1);addAndMakeVisible(type);
     channelMode.addItemList({"STEREO","MID","SIDE","LEFT","RIGHT"},1);addAndMakeVisible(channelMode);
+    bandChannel.addItemList({"FOLLOW GLOBAL","ALL CHANNELS","LEFT","RIGHT","CHANNEL 1","CHANNEL 2","CHANNEL 3","CHANNEL 4","CHANNEL 5","CHANNEL 6","CHANNEL 7","CHANNEL 8","CHANNEL 9","CHANNEL 10","CHANNEL 11","CHANNEL 12","CHANNEL 13","CHANNEL 14","CHANNEL 15","CHANNEL 16"},1);bandChannel.setTooltip("Route this band to all channels, left/right, or an individual channel in a discrete multichannel layout.");addAndMakeVisible(bandChannel);
     channelMode.setTooltip("Process the stereo signal, Mid, Side, Left or Right channel.");
     bandPicker.setTextWhenNothingSelected("BAND");for(int i=1;i<=NocturneEQAudioProcessor::bandCount;++i)bandPicker.addItem("Band "+juce::String(i),i);addAndMakeVisible(bandPicker);
     active.setButtonText("BAND ON");active.setColour(juce::ToggleButton::textColourId,text);addAndMakeVisible(active);
@@ -70,13 +71,14 @@ float NocturneEQAudioProcessorEditor::xToFrequency(float x)const{
 }
 void NocturneEQAudioProcessorEditor::selectBand(int b){
     selected=juce::jlimit(0,NocturneEQAudioProcessor::bandCount-1,b);bandPicker.setSelectedId(selected+1,juce::dontSendNotification);
-    fa.reset();ga.reset();qa.reset();ta.reset();ea.reset();
+    fa.reset();ga.reset();qa.reset();ta.reset();ea.reset();bandChannelAttach.reset();
     bandLabel.setText("BAND "+juce::String(selected+1),juce::dontSendNotification);
     fa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"frequency"),freq);
     ga=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"gain"),gain);
     qa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"q"),q);
     ta=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,key(selected,"type"),type);
     ea=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,key(selected,"enabled"),active);
+    bandChannelAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,key(selected,"channel"),bandChannel);
     graph.repaint();
 }
 int NocturneEQAudioProcessorEditor::hitBand(juce::Point<float> p)const{
@@ -274,13 +276,14 @@ void NocturneEQAudioProcessorEditor::resized(){
     footer.removeFromLeft(12);
     deleteButton.setBounds(footer.removeFromRight(82).reduced(2,5));
     resetButton.setBounds(footer.removeFromRight(82).reduced(2,5));
-    auto controls=area.removeFromBottom(106);
+    auto controls=area.removeFromBottom(132);
     bandLabel.setBounds(controls.removeFromTop(18));
     auto row=controls;
     auto left=row.removeFromLeft(112);
     bandPicker.setBounds(left.removeFromTop(27).reduced(1));
     active.setBounds(left.removeFromTop(27).reduced(1));
     type.setBounds(left.removeFromTop(29).reduced(1));
+    bandChannel.setBounds(left.removeFromTop(25).reduced(1));
     auto dial=[&](juce::Label& label,juce::Slider& slider,int width){
         auto cell=row.removeFromLeft(width);
         label.setBounds(cell.removeFromTop(15));

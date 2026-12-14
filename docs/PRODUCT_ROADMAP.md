@@ -29,6 +29,22 @@ This document tracks the complete product vision while distinguishing shipped fu
 - No instance audio is routed or summed; this is analysis-only.
 - Scope: instances in the same plug-in process. Cross-process and host-wide discovery are not claimed.
 
+## Added in the multichannel workflow milestone
+
+- Per-band channel routing: follow global mode, all channels, left, right, or an individual channel 1–16.
+- The processor accepts mono, stereo, and 16-channel discrete input/output layouts when exposed by the host.
+- Per-band routing is stored as host-automatable parameters and included in normal plug-in state/preset serialization.
+- Existing global Stereo, Mid, Side, Left and Right processing remains available.
+- This is a multichannel processing foundation, not a Dolby Atmos renderer or certified immersive-audio implementation.
+
+## Planned features (not yet implemented)
+
+- Dynamic EQ and spectral dynamics, with threshold/range/attack/release and external sidechain detection.
+- Linear Phase and Natural Phase processing.
+- Pre/post/external analyzer selection, EQ Sketch, EQ Match, Spectrum Grab and expanded filter slopes/topologies.
+- MIDI learn, full instance list and cross-process workflow, undo/redo.
+- Dolby Atmos speaker mapping, channel labels, object metadata and renderer integration.
+
 ## Planned features
 
 ### Intelligent Mix Window

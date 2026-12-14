@@ -8,6 +8,7 @@ class NocturneEQAudioProcessor final : public juce::AudioProcessor
 {
 public:
     static constexpr int bandCount = 48;
+    static constexpr int maxAudioChannels = 16;
     static constexpr int analyserBins = NocturneMixRegistry::spectrumBins;
     NocturneEQAudioProcessor();
     ~NocturneEQAudioProcessor() override;
@@ -55,7 +56,8 @@ private:
         std::atomic<float>* gain=nullptr; std::atomic<float>* q=nullptr;
         std::atomic<float>* type=nullptr;
         Coefficients current, target;
-        std::array<ChannelState,2> state{};
+        std::array<ChannelState,maxAudioChannels> state{};
+        std::atomic<float>* channel = nullptr;
         float lastFrequency=-1, lastGain=999, lastQ=-1, lastType=-1;
         bool wasEnabled=false;
     };

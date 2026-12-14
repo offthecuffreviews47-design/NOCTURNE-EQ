@@ -61,14 +61,14 @@ private:
     NocturneKnobLookAndFeel knobLookAndFeel;
     juce::ImageComponent logo;
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
-    juce::ComboBox bandPicker, type, channelMode, bandChannel, analyzerSource, slope, phaseMode;
+    juce::ComboBox bandPicker, type, channelMode, bandChannel, analyzerSource, analyzerSmoothing, slope, phaseMode;
     juce::ToggleButton dynamicBand, midiLearn;
     juce::Slider dynThreshold,dynRange,dynAttack,dynRelease;
     juce::Slider freq, gain, q, output;
     juce::ToggleButton active, bypass, analyzer, mixView, freezeSpectrum, sketch;
     juce::TextButton addButton{"＋ ADD"}, deleteButton{"REMOVE"}, resetButton{"RESET"}, abButton{"A / B"}, grabButton{"SPECTRUM GRAB"}, captureReferenceButton{"CAPTURE REF"}, matchButton{"EQ MATCH"}, undoButton{"UNDO"}, redoButton{"REDO"};
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> fa, ga, qa, outAttach, thresholdAttach, rangeAttach, attackAttach, releaseAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ta, channelModeAttach, bandChannelAttach, analyzerSourceAttach, slopeAttach, phaseModeAttach;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ta, channelModeAttach, bandChannelAttach, analyzerSourceAttach, analyzerSmoothingAttach, slopeAttach, phaseModeAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ea, bypassAttach, dynamicAttach;
     juce::ValueTree snapshotA, snapshotB;
     bool abInitialised = false, showingB = false, analyzerEnabled = true, mixViewEnabled = false, spectrumFrozen = false, sketchEnabled = false;

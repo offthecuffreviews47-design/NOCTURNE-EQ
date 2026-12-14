@@ -240,7 +240,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
   constexpr float k=0.70710678118f;
   for(int i=0;i<n;++i){const float mid=left[i],side=right[i];left[i]=(mid+side)*k;right[i]=(mid-side)*k;}
  }
- for(int ch=0;ch<channels;++ch){const auto* d=buffer.getReadPointer(ch);for(int i=0;i<n;++i)outPeak=juce::jmax(outPeak,std::abs(d[i]));}
+ for(int ch=0;ch<channels;++ch){const auto* d=buffer.getReadPointer(ch);for(int i=0;i<n;++i){const float samplePeak=std::abs(d[i]);outPeak=juce::jmax(outPeak,samplePeak);if(ch<2)outChannelPeaks[(size_t)ch]=juce::jmax(outChannelPeaks[(size_t)ch],samplePeak);}}
  if(analyzerMode==1&&channels>0){
   const auto* postLeft=buffer.getReadPointer(0);
   const auto* postRight=channels>1?buffer.getReadPointer(1):nullptr;

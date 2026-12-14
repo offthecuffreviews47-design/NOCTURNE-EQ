@@ -50,7 +50,8 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     if (knobOffImage.isValid()) knobOffImage = knobOffImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);
     knobLookAndFeel.setImages(knobOnImage, knobOffImage);
     logo.setImage(logoImage); logo.setImagePlacement(juce::RectanglePlacement::centred);
-    vineFrame = juce::Drawable::createFromSVG(BinaryData::nocturne_vine_frame_svg);
+    if (auto svgDocument = juce::XmlDocument::parse(BinaryData::nocturne_vine_frame_svg))
+        vineFrame = juce::Drawable::createFromSVG(*svgDocument);
     addAndMakeVisible(logo);
     bandLabel.setColour(juce::Label::textColourId,text); bandLabel.setFont(juce::Font(juce::FontOptions(15.0f,juce::Font::bold))); addAndMakeVisible(bandLabel);
     footer.setText("NOCTURNE EQ  |  48-BAND PARAMETRIC ENGINE",juce::dontSendNotification);

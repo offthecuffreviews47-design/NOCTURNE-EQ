@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
+#include <vector>
 
 class NocturneKnobLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
@@ -38,6 +39,7 @@ private:
         void mouseDown(const juce::MouseEvent&) override;
         void mouseDrag(const juce::MouseEvent&) override;
         void mouseDoubleClick(const juce::MouseEvent&) override;
+        void mouseUp(const juce::MouseEvent&) override;
         void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     private:
         NocturneEQAudioProcessorEditor& owner;
@@ -61,13 +63,14 @@ private:
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
     juce::ComboBox bandPicker, type, channelMode, bandChannel, analyzerSource, slope;
     juce::Slider freq, gain, q, output;
-    juce::ToggleButton active, bypass, analyzer, mixView, freezeSpectrum;
+    juce::ToggleButton active, bypass, analyzer, mixView, freezeSpectrum, sketch;
     juce::TextButton addButton{"＋ ADD"}, deleteButton{"REMOVE"}, resetButton{"RESET"}, abButton{"A / B"};
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> fa, ga, qa, outAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ta, channelModeAttach, bandChannelAttach, analyzerSourceAttach, slopeAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ea, bypassAttach;
     juce::ValueTree snapshotA, snapshotB;
-    bool abInitialised = false, showingB = false, analyzerEnabled = true, mixViewEnabled = false, spectrumFrozen = false;
+    bool abInitialised = false, showingB = false, analyzerEnabled = true, mixViewEnabled = false, spectrumFrozen = false, sketchEnabled = false;
+    std::vector<juce::Point<float>> sketchPoints;
     std::array<float, NocturneEQAudioProcessor::analyserBins> frozenSpectrum{};
     std::array<float, NocturneEQAudioProcessor::analyserBins> peakHold{};
     int selected = 0;

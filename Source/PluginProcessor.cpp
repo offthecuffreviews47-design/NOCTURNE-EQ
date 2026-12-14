@@ -12,6 +12,7 @@ NocturneEQAudioProcessor::NocturneEQAudioProcessor()
  outputGainDb=parameters.getRawParameterValue("output_gain");
  globalChannelMode=parameters.getRawParameterValue("channel_mode");
  analyzerSource=parameters.getRawParameterValue("analyzer_source");
+ phaseMode=parameters.getRawParameterValue("phase_mode");
  for(int i=0;i<bandCount;++i){ auto& b=bands[(size_t)i]; b.enabled=parameters.getRawParameterValue(pid(i,"enabled")); b.frequency=parameters.getRawParameterValue(pid(i,"frequency")); b.gain=parameters.getRawParameterValue(pid(i,"gain")); b.q=parameters.getRawParameterValue(pid(i,"q")); b.type=parameters.getRawParameterValue(pid(i,"type")); b.channel=parameters.getRawParameterValue(pid(i,"channel")); b.slope=parameters.getRawParameterValue(pid(i,"slope")); b.dynamicEnabled=parameters.getRawParameterValue(pid(i,"dynamic")); b.threshold=parameters.getRawParameterValue(pid(i,"threshold")); b.range=parameters.getRawParameterValue(pid(i,"range")); b.attack=parameters.getRawParameterValue(pid(i,"attack")); b.release=parameters.getRawParameterValue(pid(i,"release")); }
  for(auto& v:spectrum) v.store(0.0f);
  mixHandle = NocturneMixRegistry::registerInstance();
@@ -28,6 +29,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
  p.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"midi_band",1},"MIDI Band",0,47,0));
  p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"channel_mode",1},"Channel Mode",juce::StringArray{"Stereo","Mid","Side","Left","Right"},0));
  p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"analyzer_source",1},"Analyzer Source",juce::StringArray{"Pre EQ","Post EQ","External Sidechain"},0));
+ p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"phase_mode",1},"Phase Mode",juce::StringArray{"Natural Phase","Linear Phase"},0));
  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"output_gain",1},"Output Gain",juce::NormalisableRange<float>(-24.0f,12.0f,0.01f),0.0f,juce::AudioParameterFloatAttributes().withLabel("dB")));
  for(int i=0;i<bandCount;++i){
   const auto n="Band "+juce::String(i+1)+" ";
@@ -49,7 +51,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
 }
 NocturneEQAudioProcessor::~NocturneEQAudioProcessor(){ NocturneMixRegistry::unregisterInstance(mixHandle); }
 void NocturneEQAudioProcessor::prepareToPlay(double sr,int){
- currentSampleRate=sr; analysisFifoIndex=0; analysisFifo.fill(0); fftBuffer.fill(0);
+ currentSampleRate=sr; analysisFifoIndex=0; analysisFifo.fill(0); fftBuffer.fill(0);linearPhaseHistory={};linearPhaseWrite.fill(0);linearPhaseDirty.store(true,std::memory_order_relaxed);lastPhaseMode=-1;
  for(auto& b:bands){ for(auto& channel:b.stageState)for(auto& s:channel)s.reset(); b.detectorEnvelope.fill(0.0f); for(auto& s:b.detectorState)s.reset(); b.lastFrequency=-1; b.wasEnabled=false; }
 }
 void NocturneEQAudioProcessor::releaseResources(){for(auto& b:bands)for(auto& channel:b.stageState)for(auto& s:channel)s.reset();}
@@ -92,7 +94,7 @@ void NocturneEQAudioProcessor::updateBand(Band& b)noexcept{
    if(!b.wasEnabled)b.current[(size_t)stage]=b.target[(size_t)stage];
   }
   b.detectorCoefficients=makeCoefficients(currentSampleRate,f,0.0f,qv,6);
-  b.lastFrequency=f;b.lastGain=g;b.lastQ=qv;b.lastType=t;b.lastSlope=sv;b.lastDynamicGain=dynamicGain;b.wasEnabled=true;
+  b.lastFrequency=f;b.lastGain=g;b.lastQ=qv;b.lastType=t;b.lastSlope=sv;b.lastDynamicGain=dynamicGain;b.wasEnabled=true;linearPhaseDirty.store(true,std::memory_order_relaxed);
  }
 }
 void NocturneEQAudioProcessor::pushAnalyserSamples(const float* left,const float* right,int n)noexcept{

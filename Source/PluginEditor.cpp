@@ -54,6 +54,14 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     bandChannel.addItemList({"FOLLOW GLOBAL","ALL CHANNELS","LEFT","RIGHT","CHANNEL 1","CHANNEL 2","CHANNEL 3","CHANNEL 4","CHANNEL 5","CHANNEL 6","CHANNEL 7","CHANNEL 8","CHANNEL 9","CHANNEL 10","CHANNEL 11","CHANNEL 12","CHANNEL 13","CHANNEL 14","CHANNEL 15","CHANNEL 16"},1);bandChannel.setTooltip("Route this band to all channels, left/right, or an individual channel in a discrete multichannel layout.");addAndMakeVisible(bandChannel);
     channelMode.setTooltip("Process the stereo signal, Mid, Side, Left or Right channel.");
     bandPicker.setTextWhenNothingSelected("BAND");for(int i=1;i<=NocturneEQAudioProcessor::bandCount;++i)bandPicker.addItem("Band "+juce::String(i),i);addAndMakeVisible(bandPicker);
+    bandPreset.setTextWhenNothingSelected("BAND PRESET");
+    bandPreset.addSectionHeading("FILTER PRESETS");
+    bandPreset.addItem("Bell - Neutral",1);
+    bandPreset.addItem("Low Cut - 12 dB/oct",2);bandPreset.addItem("Low Cut - 24 dB/oct",3);bandPreset.addItem("Low Cut - 36 dB/oct",4);bandPreset.addItem("Low Cut - 48 dB/oct",5);
+    bandPreset.addItem("High Cut - 12 dB/oct",6);bandPreset.addItem("High Cut - 24 dB/oct",7);bandPreset.addItem("High Cut - 36 dB/oct",8);bandPreset.addItem("High Cut - 48 dB/oct",9);
+    bandPreset.addSeparator();bandPreset.addItem("Low Shelf",10);bandPreset.addItem("High Shelf",11);bandPreset.addItem("Presence Bell",12);bandPreset.addItem("Air Shelf",13);bandPreset.addItem("Notch",14);bandPreset.addItem("Band Pass",15);
+    bandPreset.setTooltip("Apply a professional starting filter shape to the selected EQ band. Frequency, gain, Q and slope remain editable.");addAndMakeVisible(bandPreset);
+    bandPreset.onChange=[this]{applyBandPreset(bandPreset.getSelectedId());};
     active.setButtonText("BAND ON");active.setColour(juce::ToggleButton::textColourId,text);addAndMakeVisible(active);
     bypass.setButtonText("BYPASS");bypass.setColour(juce::ToggleButton::textColourId,text);bypass.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(bypass);
     analyzer.setButtonText("SPECTRUM");analyzer.setToggleState(true,juce::dontSendNotification);analyzer.setColour(juce::ToggleButton::textColourId,text);addAndMakeVisible(analyzer);
@@ -115,6 +123,25 @@ void NocturneEQAudioProcessorEditor::selectBand(int b){
     attackAttach=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"attack"),dynAttack);
     releaseAttach=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"release"),dynRelease);
     updateDynamicPanel();
+    graph.repaint();
+}
+void NocturneEQAudioProcessorEditor::applyBandPreset(int presetId){
+    if(presetId<=0)return;
+    float frequency=1000.0f,gainDb=0.0f,qValue=1.0f,typeValue=0.0f,slopeValue=1.0f;
+    switch(presetId){
+        case 1: break;
+        case 2: case 3: case 4: case 5: typeValue=1.0f;frequency=80.0f;slopeValue=(float)(presetId-2);qValue=0.7071f;break;
+        case 6: case 7: case 8: case 9: typeValue=2.0f;frequency=16000.0f;slopeValue=(float)(presetId-6);qValue=0.7071f;break;
+        case 10: typeValue=3.0f;frequency=120.0f;gainDb=3.0f;qValue=0.7071f;break;
+        case 11: typeValue=4.0f;frequency=8000.0f;gainDb=2.0f;qValue=0.7071f;break;
+        case 12: typeValue=0.0f;frequency=3500.0f;gainDb=2.0f;qValue=1.2f;break;
+        case 13: typeValue=4.0f;frequency=12000.0f;gainDb=3.0f;qValue=0.7071f;break;
+        case 14: typeValue=5.0f;frequency=1000.0f;qValue=4.0f;break;
+        case 15: typeValue=6.0f;frequency=1000.0f;qValue=1.0f;break;
+        default: return;
+    }
+    auto set=[this](const juce::String& name,float value){if(auto* parameter=processor.parameters.getParameter(key(selected,name)))parameter->setValueNotifyingHost(parameter->convertTo0to1(value));};
+    set("frequency",frequency);set("gain",gainDb);set("q",qValue);set("type",typeValue);set("slope",slopeValue);set("enabled",1.0f);
     graph.repaint();
 }
 void NocturneEQAudioProcessorEditor::updateDynamicPanel(){
@@ -337,19 +364,19 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     // Return to the full component coordinates for the dedicated meter gutters.
     g.addTransform(juce::AffineTransform::translation(-28.0f, 0.0f));
     // Left-side stereo meter pair mirrors the existing right-side pair.
-    const float meterTop=18.0f,meterHeight=juce::jmax(40.0f,h-52.0f);
+    const float meterTop=22.0f,meterHeight=juce::jmax(40.0f,h-66.0f);
     const float inDb=juce::Decibels::gainToDecibels(owner.processor.getInputPeak(),-60.0f);
     const float outDb=juce::Decibels::gainToDecibels(owner.processor.getOutputPeak(),-60.0f);
     const float inHeight=juce::jmap(juce::jlimit(-60.0f,0.0f,inDb),-60.0f,0.0f,0.0f,meterHeight);
     const float outHeight=juce::jmap(juce::jlimit(-60.0f,0.0f,outDb),-60.0f,0.0f,0.0f,meterHeight);
     const float meterW=6.0f;
-    g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(2.0f,meterTop,meterW,meterHeight,3.0f);g.fillRoundedRectangle(11.0f,meterTop,meterW,meterHeight,3.0f);
-    g.setColour(juce::Colour(0xffa875d7));g.fillRoundedRectangle(2.0f,meterTop+meterHeight-inHeight,meterW,inHeight,2.5f);g.fillRoundedRectangle(11.0f,meterTop+meterHeight-inHeight,meterW,inHeight,2.5f);
-    g.setFont(8.0f);g.setColour(juce::Colour(0xffbca9ca));g.drawText("IN",0.0f,meterTop+meterHeight+5.0f,20.0f,10.0f,juce::Justification::centred);
-    const float meterX=w-18.0f;
-    g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(meterX,meterTop,meterW,meterHeight,3.0f);g.fillRoundedRectangle(meterX+9.0f,meterTop,meterW,meterHeight,3.0f);
-    g.setColour(juce::Colour(0xffb5d98b));g.fillRoundedRectangle(meterX,meterTop+meterHeight-outHeight,meterW,outHeight,2.5f);g.fillRoundedRectangle(meterX+9.0f,meterTop+meterHeight-outHeight,meterW,outHeight,2.5f);
-    g.setFont(8.0f);g.setColour(juce::Colour(0xffbca9ca));g.drawText("OUT",meterX-2.0f,meterTop+meterHeight+5.0f,24.0f,10.0f,juce::Justification::centred);
+    const float inMeterX=12.0f,outMeterX=w-35.0f;
+    g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(inMeterX,meterTop,meterW,meterHeight,3.0f);g.fillRoundedRectangle(inMeterX+9.0f,meterTop,meterW,meterHeight,3.0f);
+    g.setColour(juce::Colour(0xffa875d7));g.fillRoundedRectangle(inMeterX,meterTop+meterHeight-inHeight,meterW,inHeight,2.5f);g.fillRoundedRectangle(inMeterX+9.0f,meterTop+meterHeight-inHeight,meterW,inHeight,2.5f);
+    g.setFont(8.0f);g.setColour(juce::Colour(0xffbca9ca));g.drawText("IN",inMeterX-2.0f,meterTop+meterHeight+5.0f,24.0f,10.0f,juce::Justification::centred);
+    g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(outMeterX,meterTop,meterW,meterHeight,3.0f);g.fillRoundedRectangle(outMeterX+9.0f,meterTop,meterW,meterHeight,3.0f);
+    g.setColour(juce::Colour(0xffb5d98b));g.fillRoundedRectangle(outMeterX,meterTop+meterHeight-outHeight,meterW,outHeight,2.5f);g.fillRoundedRectangle(outMeterX+9.0f,meterTop+meterHeight-outHeight,meterW,outHeight,2.5f);
+    g.setFont(8.0f);g.setColour(juce::Colour(0xffbca9ca));g.drawText("OUT",outMeterX-3.0f,meterTop+meterHeight+5.0f,28.0f,10.0f,juce::Justification::centred);
 }
 void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
     g.fillAll(juce::Colour(0xff050509));
@@ -373,8 +400,8 @@ void NocturneEQAudioProcessorEditor::resized(){
     const int oy=juce::roundToInt(((float)getHeight()-designH*scale)*0.5f);
     auto b=[&](int x,int y,int w,int h){return juce::Rectangle<int>(ox+juce::roundToInt(x*scale),oy+juce::roundToInt(y*scale),juce::jmax(1,juce::roundToInt(w*scale)),juce::jmax(1,juce::roundToInt(h*scale)));};
     logo.setBounds(b(190,4,660,90));
-    addButton.setBounds(b(302,82,90,28));bypass.setBounds(b(392,82,90,28));abButton.setBounds(b(482,82,78,28));undoButton.setBounds(b(560,82,70,28));redoButton.setBounds(b(630,82,70,28));
-    analyzer.setBounds(b(135,116,102,28));freezeSpectrum.setBounds(b(237,116,88,28));mixView.setBounds(b(325,116,98,28));sketch.setBounds(b(423,116,102,28));grabButton.setBounds(b(525,116,120,28));captureReferenceButton.setBounds(b(645,116,120,28));matchButton.setBounds(b(765,116,102,28));
+    addButton.setBounds(b(300,82,76,30));bypass.setBounds(b(380,82,76,30));abButton.setBounds(b(460,82,76,30));undoButton.setBounds(b(540,82,76,30));redoButton.setBounds(b(620,82,76,30));bandPreset.setBounds(b(710,82,180,30));
+    analyzer.setBounds(b(183,116,92,30));freezeSpectrum.setBounds(b(280,116,92,30));mixView.setBounds(b(377,116,92,30));sketch.setBounds(b(474,116,92,30));grabButton.setBounds(b(571,116,92,30));captureReferenceButton.setBounds(b(668,116,92,30));matchButton.setBounds(b(765,116,92,30));
     graph.setBounds(b(110,176,820,258));
     auto selectors=b(156,442,728,34);
     bandLabel.setBounds(selectors.removeFromLeft(66).reduced(2,2));bandPicker.setBounds(selectors.removeFromLeft(74).reduced(2,2));active.setBounds(selectors.removeFromLeft(72).reduced(2,2));type.setBounds(selectors.removeFromLeft(100).reduced(2,2));slope.setBounds(selectors.removeFromLeft(92).reduced(2,2));bandChannel.setBounds(selectors.removeFromLeft(142).reduced(2,2));dynamicBand.setBounds(selectors.removeFromLeft(82).reduced(2,2));midiLearn.setBounds(selectors.removeFromLeft(100).reduced(2,2));

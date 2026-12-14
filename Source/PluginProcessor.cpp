@@ -64,7 +64,7 @@ NocturneEQAudioProcessor::Coefficients NocturneEQAudioProcessor::makeCoefficient
  const double f=juce::jlimit(10.0,sr*0.45,(double)freq), Q=juce::jlimit(0.1,18.0,(double)q);
  const double A=std::pow(10.0,(double)gain/40.0), w=juce::MathConstants<double>::twoPi*f/sr, cs=std::cos(w), sn=std::sin(w), alpha=sn/(2.0*Q);
  double b0=1,b1=0,b2=0,a0=1,a1=0,a2=0;
- if(type==1||type==2){ const bool low=type==1; b0=low?(1-cs)/2:(1+cs)/2; b1=low?1-cs:-(1+cs); b2=b0; a0=1+alpha; a1=-2*cs; a2=1-alpha; }
+ if(type==1||type==2){ const bool lowPass=type==2; b0=lowPass?(1-cs)/2:(1+cs)/2; b1=lowPass?1-cs:-(1+cs); b2=b0; a0=1+alpha; a1=-2*cs; a2=1-alpha; }
  else if(type==5){ b0=1; b1=-2*cs; b2=1; a0=1+alpha; a1=-2*cs; a2=1-alpha; }
  else if(type==6){ b0=alpha; b1=0; b2=-alpha; a0=1+alpha; a1=-2*cs; a2=1-alpha; }
  else if(type==7){ b0=1-alpha; b1=-2*cs; b2=1+alpha; a0=1+alpha; a1=-2*cs; a2=1-alpha; }

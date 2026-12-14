@@ -89,6 +89,7 @@ private:
     void timerCallback() override;
     void selectBand(int);
     void updateDynamicPanel();
+    void applyBandPreset(int presetId);
     int hitBand(juce::Point<float>) const;
     void moveSelected(juce::Point<float>, bool adjustQ = false);
     void addBandAt(juce::Point<float>);
@@ -105,7 +106,7 @@ private:
     NocturneKnobLookAndFeel knobLookAndFeel;
     juce::ImageComponent logo;
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
-    juce::ComboBox bandPicker, type, channelMode, bandChannel, analyzerSource, analyzerSmoothing, slope, phaseMode;
+    juce::ComboBox bandPicker, type, channelMode, bandChannel, analyzerSource, analyzerSmoothing, slope, phaseMode, bandPreset;
     juce::ToggleButton dynamicBand, midiLearn;
     juce::Slider dynThreshold,dynRange,dynAttack,dynRelease;
     juce::Label dynThresholdLabel,dynRangeLabel,dynAttackLabel,dynReleaseLabel;

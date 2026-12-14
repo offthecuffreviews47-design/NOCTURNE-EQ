@@ -43,6 +43,7 @@ public:
     std::atomic<float>* outputGainDb = nullptr;
     std::atomic<float>* globalChannelMode = nullptr;
     std::atomic<float>* analyzerSource = nullptr;
+    std::atomic<float>* analyzerSmoothing = nullptr;
     std::atomic<float>* phaseMode = nullptr;
     std::atomic<int> learnedMidiCC{-1}, midiCCValue{-1}, midiCCCounter{0};
 private:

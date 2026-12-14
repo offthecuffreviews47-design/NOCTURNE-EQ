@@ -57,10 +57,13 @@ private:
         std::atomic<float>* gain=nullptr; std::atomic<float>* q=nullptr;
         std::atomic<float>* type=nullptr; std::atomic<float>* channel=nullptr;
         std::atomic<float>* slope=nullptr;
+        std::atomic<float>* dynamicEnabled=nullptr; std::atomic<float>* threshold=nullptr;
+        std::atomic<float>* range=nullptr; std::atomic<float>* attack=nullptr; std::atomic<float>* release=nullptr;
+        std::array<float,maxAudioChannels> detectorEnvelope{};
         std::array<Coefficients,4> current{}, target{};
         std::array<std::array<ChannelState,4>,maxAudioChannels> stageState{};
         int activeStages=1;
-        float lastFrequency=-1, lastGain=999, lastQ=-1, lastType=-1, lastSlope=-1;
+        float lastFrequency=-1, lastGain=999, lastQ=-1, lastType=-1, lastSlope=-1, lastDynamicGain=999;
         bool wasEnabled=false;
     };
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();

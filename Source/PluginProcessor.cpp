@@ -245,13 +245,13 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  }
  // Return Mid/Side processing to stereo Left/Right.
  if(channels==2&&(mode==1||mode==2)){
-  auto* left=buffer.getWritePointer(0);auto* right=buffer.getWritePointer(1);
+  auto* left=mainOutputBuffer.getWritePointer(0);auto* right=mainOutputBuffer.getWritePointer(1);
   constexpr float k=0.70710678118f;
   for(int i=0;i<n;++i){const float mid=left[i],side=right[i];left[i]=(mid+side)*k;right[i]=(mid-side)*k;}
  }
  std::array<float,2> blockOutputPeaks{{0.0f,0.0f}};
  for(int ch=0;ch<channels;++ch){
-  const auto* d=buffer.getReadPointer(ch);
+  const auto* d=mainOutputBuffer.getReadPointer(ch);
   for(int i=0;i<n;++i){
    const float samplePeak=std::abs(d[i]);
    outPeak=juce::jmax(outPeak,samplePeak);
@@ -261,8 +261,8 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  for(int ch=0;ch<2;++ch)
   outputChannelPeak[(size_t)ch].store(juce::jmax(blockOutputPeaks[(size_t)ch],outputChannelPeak[(size_t)ch].load(std::memory_order_relaxed)*0.88f),std::memory_order_relaxed);
  if(analyzerMode==1&&channels>0){
-  const auto* postLeft=buffer.getReadPointer(0);
-  const auto* postRight=channels>1?buffer.getReadPointer(1):nullptr;
+  const auto* postLeft=mainOutputBuffer.getReadPointer(0);
+  const auto* postRight=channels>1?mainOutputBuffer.getReadPointer(1):nullptr;
   pushAnalyserSamples(postLeft,postRight,n);
  }
  const float oldIn=inputPeak.load(std::memory_order_relaxed),oldOut=outputPeak.load(std::memory_order_relaxed);

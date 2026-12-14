@@ -119,8 +119,8 @@ void NocturneEQAudioProcessorEditor::selectBand(int b){
 }
 void NocturneEQAudioProcessorEditor::updateDynamicPanel(){
     const bool show=dynamicBand.getToggleState();
-    for(auto* c:{static_cast<juce::Component*>(&dynThreshold),&dynRange,&dynAttack,&dynRelease,&dynThresholdLabel,&dynRangeLabel,&dynAttackLabel,&dynReleaseLabel})c->setVisible(show);
-    for(auto* c:{static_cast<juce::Component*>(&deleteButton),&resetButton,&phaseMode,&analyzerSmoothing,&analyzerSource,&channelMode})c->setVisible(!show);
+    std::array<juce::Component*,8> dynamicComponents{{&dynThreshold,&dynRange,&dynAttack,&dynRelease,&dynThresholdLabel,&dynRangeLabel,&dynAttackLabel,&dynReleaseLabel}};for(auto* c:dynamicComponents)c->setVisible(show);
+    std::array<juce::Component*,6> footerComponents{{&deleteButton,&resetButton,&phaseMode,&analyzerSmoothing,&analyzerSource,&channelMode}};for(auto* c:footerComponents)c->setVisible(!show);
     resized();
 }
 int NocturneEQAudioProcessorEditor::hitBand(juce::Point<float> p)const{
@@ -353,7 +353,14 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
 }
 void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
     g.fillAll(juce::Colour(0xff050509));
-    if(backgroundImage.isValid()) { g.drawImageWithin(backgroundImage,0,0,getWidth(),getHeight(),juce::RectanglePlacement::stretchToFit); g.setColour(juce::Colour(0xff07040d).withAlpha(0.18f)); g.fillRect(getLocalBounds()); }
+    if(backgroundImage.isValid()) {
+        constexpr float designW=1040.0f,designH=720.0f;
+        const float scale=juce::jmin((float)getWidth()/designW,(float)getHeight()/designH);
+        const int w=juce::roundToInt(designW*scale),h=juce::roundToInt(designH*scale);
+        const int x=(getWidth()-w)/2,y=(getHeight()-h)/2;
+        g.drawImage(backgroundImage,x,y,w,h);
+        g.setColour(juce::Colour(0xff07040d).withAlpha(0.18f));g.fillRect(x,y,w,h);
+    }
     g.setColour(juce::Colour(0xff59416b).withAlpha(0.48f));
     g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(5.0f),10.0f,1.0f);
 }

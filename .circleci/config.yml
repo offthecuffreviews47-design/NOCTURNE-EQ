@@ -30,19 +30,24 @@ jobs:
           command: cmake --build build --config Release --parallel 3
 
       - run:
-          name: Verify plugin bundles exist
+          name: Verify and package plugin bundles
           command: |
-            test -d "build/NOCTURNE_EQ_artefacts/Release/AU/NOCTURNE EQ.component"
-            test -d "build/NOCTURNE_EQ_artefacts/Release/VST3/NOCTURNE EQ.vst3"
-            echo "AU and VST3 bundles were created."
+            AU_PATH="build/NOCTURNE_EQ_artefacts/Release/AU/NOCTURNE EQ.component"
+            VST3_PATH="build/NOCTURNE_EQ_artefacts/Release/VST3/NOCTURNE EQ.vst3"
+            test -d "$AU_PATH"
+            test -d "$VST3_PATH"
+            ditto -c -k --sequesterRsrc --keepParent "$AU_PATH" "build/NOCTURNE-EQ-Intel-AU.zip"
+            ditto -c -k --sequesterRsrc --keepParent "$VST3_PATH" "build/NOCTURNE-EQ-Intel-VST3.zip"
+            ls -lh build/NOCTURNE-EQ-Intel-*.zip
+            echo "AU and VST3 bundles were verified and packaged."
 
       - store_artifacts:
-          path: "build/NOCTURNE_EQ_artefacts/Release/AU/NOCTURNE EQ.component"
-          destination: NOCTURNE-EQ-Intel-AU.component
+          path: build/NOCTURNE-EQ-Intel-AU.zip
+          destination: NOCTURNE-EQ-Intel-AU.zip
 
       - store_artifacts:
-          path: "build/NOCTURNE_EQ_artefacts/Release/VST3/NOCTURNE EQ.vst3"
-          destination: NOCTURNE-EQ-Intel-VST3.vst3
+          path: build/NOCTURNE-EQ-Intel-VST3.zip
+          destination: NOCTURNE-EQ-Intel-VST3.zip
 
 workflows:
   build-intel-plugin:

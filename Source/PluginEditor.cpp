@@ -1,0 +1,300 @@
+#include <vector>
+#include "PluginEditor.h"
+#include "BinaryData.h"
+
+namespace {
+const juce::Colour bg{0xff08070c}, panel{0xff15111b}, panel2{0xff1d1725}, grid{0xff302738};
+const juce::Colour violet{0xffb77bfa}, violetBright{0xffd7b5ff}, text{0xfff0eaf5}, muted{0xff94899e};
+juce::String key(int b,const juce::String& s){ return "band"+juce::String(b+1)+"_"+s; }
+juce::Colour bandColour(int i){ return juce::Colour::fromHSV(std::fmod(0.73f+i*0.071f,1.0f),0.52f,0.98f,1.0f); }
+}
+NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioProcessor& p)
+ : AudioProcessorEditor(&p), processor(p), graph(*this) {
+    setSize(1240,800); setResizable(true,true); setResizeLimits(900,620,2200,1400);
+    logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
+    auto knobOnImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_on_png, BinaryData::knob_on_pngSize);
+    auto knobOffImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_off_png, BinaryData::knob_off_pngSize);
+    if (knobOnImage.isValid()) knobOnImage = knobOnImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);
+    if (knobOffImage.isValid()) knobOffImage = knobOffImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);
+    knobLookAndFeel.setImages(knobOnImage, knobOffImage);
+    logo.setImage(logoImage); logo.setImagePlacement(juce::RectanglePlacement::centred);
+    addAndMakeVisible(logo);
+    bandLabel.setColour(juce::Label::textColourId,text); bandLabel.setFont(juce::Font(juce::FontOptions(15.0f,juce::Font::bold))); addAndMakeVisible(bandLabel);
+    footer.setText("NOCTURNE EQ     •     48-BAND PARAMETRIC ENGINE",juce::dontSendNotification);
+    footer.setColour(juce::Label::textColourId,muted); footer.setFont(juce::Font(juce::FontOptions(10.0f))); addAndMakeVisible(footer);
+    for(auto* l:{&fLabel,&gLabel,&qLabel,&outLabel}){l->setColour(juce::Label::textColourId,muted);l->setFont(juce::Font(juce::FontOptions(9.5f)));addAndMakeVisible(*l);}
+    fLabel.setText("FREQUENCY",juce::dontSendNotification);gLabel.setText("GAIN",juce::dontSendNotification);
+    qLabel.setText("Q / WIDTH",juce::dontSendNotification);outLabel.setText("OUTPUT",juce::dontSendNotification);
+    for(auto* s:{&freq,&gain,&q,&output}){
+        s->setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);s->setLookAndFeel(&knobLookAndFeel);s->setTextBoxStyle(juce::Slider::TextBoxBelow,false,86,22);
+        s->setColour(juce::Slider::rotarySliderFillColourId,violet);s->setColour(juce::Slider::thumbColourId,text);
+        s->setColour(juce::Slider::textBoxTextColourId,text);s->setColour(juce::Slider::textBoxBackgroundColourId,panel2);
+        s->setColour(juce::Slider::textBoxOutlineColourId,grid);addAndMakeVisible(*s);
+    }
+    freq.setNumDecimalPlacesToDisplay(1);gain.setNumDecimalPlacesToDisplay(1);q.setNumDecimalPlacesToDisplay(2);output.setNumDecimalPlacesToDisplay(1);
+    type.addItemList({"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"},1);addAndMakeVisible(type);
+    channelMode.addItemList({"STEREO","MID","SIDE","LEFT","RIGHT"},1);addAndMakeVisible(channelMode);
+    channelMode.setTooltip("Process the stereo signal, Mid, Side, Left or Right channel.");
+    bandPicker.setTextWhenNothingSelected("BAND");for(int i=1;i<=NocturneEQAudioProcessor::bandCount;++i)bandPicker.addItem("Band "+juce::String(i),i);addAndMakeVisible(bandPicker);
+    active.setButtonText("BAND ON");active.setColour(juce::ToggleButton::textColourId,text);addAndMakeVisible(active);
+    bypass.setButtonText("BYPASS");bypass.setColour(juce::ToggleButton::textColourId,text);bypass.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(bypass);
+    analyzer.setButtonText("SPECTRUM");analyzer.setToggleState(true,juce::dontSendNotification);analyzer.setColour(juce::ToggleButton::textColourId,text);addAndMakeVisible(analyzer);
+    mixView.setButtonText("MIX VIEW");mixView.setColour(juce::ToggleButton::textColourId,text);mixView.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(mixView);
+    freezeSpectrum.setButtonText("FREEZE");freezeSpectrum.setColour(juce::ToggleButton::textColourId,text);freezeSpectrum.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(freezeSpectrum);
+    for(auto* b:{&addButton,&deleteButton,&resetButton,&abButton}){b->setColour(juce::TextButton::buttonColourId,panel2);b->setColour(juce::TextButton::textColourOffId,text);addAndMakeVisible(*b);}
+    addAndMakeVisible(graph);
+    fa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(0,"frequency"),freq);
+    ga=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(0,"gain"),gain);
+    qa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(0,"q"),q);
+    ta=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,key(0,"type"),type);
+    ea=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,key(0,"enabled"),active);
+    outAttach=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,"output_gain",output);
+    bypassAttach=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,"global_bypass",bypass);
+    channelModeAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,"channel_mode",channelMode);
+    bandPicker.onChange=[this]{selectBand(bandPicker.getSelectedId()-1);};
+    addButton.onClick=[this]{addBandAt({graph.getWidth()*0.5f,graph.getHeight()*0.5f});};
+    deleteButton.onClick=[this]{removeSelected();};
+    resetButton.onClick=[this]{resetSelected();};
+    analyzer.onClick=[this]{analyzerEnabled=analyzer.getToggleState();graph.repaint();};
+    mixView.onClick=[this]{mixViewEnabled=mixView.getToggleState();graph.repaint();};
+    freezeSpectrum.onClick=[this]{spectrumFrozen=freezeSpectrum.getToggleState();if(spectrumFrozen)for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)frozenSpectrum[(size_t)i]=processor.getSpectrumBin(i);graph.repaint();};
+    abButton.onClick=[this]{toggleAB();};
+    selectBand(0);startTimerHz(60);
+}
+NocturneEQAudioProcessorEditor::~NocturneEQAudioProcessorEditor(){stopTimer();for(auto* s:{&freq,&gain,&q,&output})s->setLookAndFeel(nullptr);}
+float NocturneEQAudioProcessorEditor::frequencyToX(float f)const{
+    return (graph.getWidth()-34.0f)*std::log(juce::jlimit(20.0f,20000.0f,f)/20.0f)/std::log(1000.0f);
+}
+float NocturneEQAudioProcessorEditor::xToFrequency(float x)const{
+    return 20.0f*std::pow(1000.0f,juce::jlimit(0.0f,1.0f,x/(float)juce::jmax(1,graph.getWidth()-34)));
+}
+void NocturneEQAudioProcessorEditor::selectBand(int b){
+    selected=juce::jlimit(0,NocturneEQAudioProcessor::bandCount-1,b);bandPicker.setSelectedId(selected+1,juce::dontSendNotification);
+    fa.reset();ga.reset();qa.reset();ta.reset();ea.reset();
+    bandLabel.setText("BAND "+juce::String(selected+1),juce::dontSendNotification);
+    fa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"frequency"),freq);
+    ga=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"gain"),gain);
+    qa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(selected,"q"),q);
+    ta=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,key(selected,"type"),type);
+    ea=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,key(selected,"enabled"),active);
+    graph.repaint();
+}
+int NocturneEQAudioProcessorEditor::hitBand(juce::Point<float> p)const{
+    int found=-1;float best=22.0f;
+    for(int i=0;i<NocturneEQAudioProcessor::bandCount;++i){
+        if(processor.parameters.getRawParameterValue(key(i,"enabled"))->load()<0.5f)continue;
+        const float f=processor.parameters.getRawParameterValue(key(i,"frequency"))->load();
+        const float g=processor.parameters.getRawParameterValue(key(i,"gain"))->load();
+        const float x=frequencyToX(f),y=graph.getHeight()*(0.5f-g/48.0f),d=p.getDistanceFrom({x,y});
+        if(d<best){best=d;found=i;}
+    }return found;
+}
+void NocturneEQAudioProcessorEditor::moveSelected(juce::Point<float> p,bool adjustQ){
+    if(adjustQ){
+        auto* qp=processor.parameters.getParameter(key(selected,"q"));const float old=processor.parameters.getRawParameterValue(key(selected,"q"))->load();
+        const float next=juce::jlimit(0.1f,18.0f,old*std::exp((graph.getHeight()*0.5f-p.y)*0.012f));
+        qp->setValueNotifyingHost(qp->convertTo0to1(next));return;
+    }
+    auto* fp=processor.parameters.getParameter(key(selected,"frequency"));auto* gp=processor.parameters.getParameter(key(selected,"gain"));
+    const float f=xToFrequency(p.x),g=juce::jlimit(-24.0f,24.0f,(0.5f-p.y/(float)graph.getHeight())*48.0f);
+    fp->setValueNotifyingHost(fp->convertTo0to1(f));gp->setValueNotifyingHost(gp->convertTo0to1(g));
+}
+void NocturneEQAudioProcessorEditor::addBandAt(juce::Point<float> p){
+    int free=-1;for(int i=0;i<NocturneEQAudioProcessor::bandCount;++i)if(processor.parameters.getRawParameterValue(key(i,"enabled"))->load()<0.5f){free=i;break;}
+    if(free<0)return;selectBand(free);
+    auto* ep=processor.parameters.getParameter(key(free,"enabled"));ep->setValueNotifyingHost(1.0f);
+    moveSelected(p);graph.repaint();
+}
+void NocturneEQAudioProcessorEditor::removeSelected(){
+    auto* ep=processor.parameters.getParameter(key(selected,"enabled"));ep->setValueNotifyingHost(0.0f);graph.repaint();
+}
+void NocturneEQAudioProcessorEditor::resetSelected(){
+    auto set=[this](const juce::String& name,float v){auto* p=processor.parameters.getParameter(key(selected,name));p->setValueNotifyingHost(p->convertTo0to1(v));};
+    set("frequency",1000.0f);set("gain",0.0f);set("q",1.0f);set("type",0.0f);graph.repaint();
+}
+void NocturneEQAudioProcessorEditor::toggleAB(){
+    if(!abInitialised){snapshotA=processor.parameters.copyState().createCopy();snapshotB=snapshotA.createCopy();abInitialised=true;showingB=false;}
+    if(showingB){snapshotB=processor.parameters.copyState().createCopy();processor.parameters.replaceState(snapshotA.createCopy());showingB=false;}
+    else{snapshotA=processor.parameters.copyState().createCopy();processor.parameters.replaceState(snapshotB.createCopy());showingB=true;}
+    abButton.setButtonText(showingB?"B  /  A":"A  /  B");graph.repaint();
+}
+void NocturneEQAudioProcessorEditor::Graph::mouseDown(const juce::MouseEvent& e){
+    if(e.mods.isRightButtonDown()){int hit=owner.hitBand(e.position);if(hit>=0){owner.selectBand(hit);owner.removeSelected();}return;}
+    int hit=owner.hitBand(e.position);
+    if(hit>=0)owner.selectBand(hit);else owner.addBandAt(e.position);
+    owner.graph.repaint();
+}
+void NocturneEQAudioProcessorEditor::Graph::mouseDrag(const juce::MouseEvent& e){owner.moveSelected(e.position,e.mods.isShiftDown());repaint();}
+void NocturneEQAudioProcessorEditor::Graph::mouseDoubleClick(const juce::MouseEvent& e){
+    int hit=owner.hitBand(e.position);if(hit>=0){owner.selectBand(hit);auto* gp=owner.processor.parameters.getParameter(key(hit,"gain"));gp->setValueNotifyingHost(gp->convertTo0to1(0.0f));}
+    else owner.addBandAt(e.position);repaint();
+}
+void NocturneEQAudioProcessorEditor::Graph::mouseWheelMove(const juce::MouseEvent&,const juce::MouseWheelDetails& w){
+    auto* qp=owner.processor.parameters.getParameter(key(owner.selected,"q"));float old=owner.processor.parameters.getRawParameterValue(key(owner.selected,"q"))->load();
+    float next=juce::jlimit(0.1f,18.0f,old*std::exp(-w.deltaY*0.16f));qp->setValueNotifyingHost(qp->convertTo0to1(next));repaint();
+}
+void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
+    const auto bounds=getLocalBounds().toFloat();
+    const float w=bounds.getWidth(), h=bounds.getHeight(), plotW=juce::jmax(1.0f,w-34.0f);
+    g.setColour(juce::Colour(0xff08090e)); g.fillRect(bounds);
+    g.setColour(juce::Colour(0xff11121a)); g.fillRect(0.0f,0.0f,plotW,h);
+    const int dbs[]={-24,-18,-12,-6,0,6,12,18,24};
+    for(int db:dbs){
+        const float y=h*(0.5f-(float)db/48.0f);
+        g.setColour(db==0?juce::Colour(0xff66616e):juce::Colour(0xff292b35));
+        g.drawHorizontalLine((int)y,0.0f,plotW);
+        if(db%12==0){g.setFont(9.0f);g.setColour(juce::Colour(0xff898694));g.drawText(juce::String(db),2,(int)y-8,24,14,juce::Justification::left);}
+    }
+    const float freqs[]={20,30,40,50,60,80,100,150,200,300,400,500,700,1000,1500,2000,3000,4000,6000,8000,10000,15000,20000};
+    for(float f:freqs){
+        const float x=plotW*std::log(f/20.0f)/std::log(1000.0f);
+        const bool major=(f==20||f==50||f==100||f==200||f==500||f==1000||f==2000||f==5000||f==10000||f==20000);
+        g.setColour(major?juce::Colour(0xff454653):juce::Colour(0xff252630).withAlpha(0.68f));
+        g.drawVerticalLine((int)x,0.0f,h);
+    }
+    const std::pair<float,const char*> labels[]={{20,"20"},{50,"50"},{100,"100"},{200,"200"},{500,"500"},{1000,"1k"},{2000,"2k"},{5000,"5k"},{10000,"10k"},{20000,"20k"}};
+    g.setFont(10.0f);g.setColour(juce::Colour(0xffa19cab));
+    for(auto item:labels){
+        const float x=plotW*std::log(item.first/20.0f)/std::log(1000.0f);
+        g.drawText(item.second,(int)x-18,(int)h-18,36,14,juce::Justification::centred);
+    }
+    g.setFont(9.0f);g.setColour(juce::Colour(0xffaaa4b4));
+    g.drawText(owner.spectrumFrozen?"FROZEN ANALYSIS":"NOCTURNE  /  LIVE SPECTRUM",(int)12,8,250,14,juce::Justification::left);
+    if(owner.analyzerEnabled){
+        if(owner.mixViewEnabled){
+            int visibleInstances=0;
+            for(int slot=0;slot<NocturneMixRegistry::maxInstances;++slot){
+                const auto id=NocturneEQAudioProcessor::getMixInstanceIdAt(slot);
+                if(id==0)continue;
+                ++visibleInstances;
+                if(id==owner.processor.getMixInstanceId())continue;
+                const auto hue=std::fmod(0.11f+(float)(id%13)*0.071f,1.0f);
+                const auto colour=juce::Colour::fromHSV(hue,0.62f,0.88f,0.65f);
+                juce::Path trace; std::vector<juce::Point<float>> pts;
+                for(int px=0;px<(int)plotW;++px){
+                    const float hz=20.0f*std::pow(1000.0f,(float)px/plotW);
+                    const float binPos=juce::jlimit(1.0f,(float)(NocturneEQAudioProcessor::analyserBins-2),hz*4096.0f/(float)juce::jmax(1.0,owner.processor.getSampleRate()));
+                    const int bin=(int)binPos;const float frac=binPos-(float)bin;
+                    const float a=NocturneEQAudioProcessor::getMixSpectrumBin(slot,bin),b=NocturneEQAudioProcessor::getMixSpectrumBin(slot,bin+1);
+                    pts.emplace_back((float)px,h-22.0f-juce::jmap(frac,a,b)*h*0.84f);
+                }
+                if(!pts.empty()){trace.startNewSubPath(pts.front());for(size_t i=1;i+1<pts.size();++i){auto mid=(pts[i]+pts[i+1])*0.5f;trace.quadraticTo(pts[i],mid);}if(pts.size()>1)trace.lineTo(pts.back());}
+                g.setColour(colour);g.strokePath(trace,juce::PathStrokeType(1.2f));
+            }
+            g.setColour(juce::Colour(0xffc8a6ee));g.setFont(10.0f);
+            g.drawText("MIX VIEW  /  "+juce::String(visibleInstances)+" INSTANCES",12,25,240,14,juce::Justification::left);
+        }
+        juce::Path spectrum, peak;std::vector<juce::Point<float>> points,peakPoints;
+        points.reserve((size_t)plotW);peakPoints.reserve((size_t)plotW);
+        for(int px=0;px<(int)plotW;++px){
+            const float hz=20.0f*std::pow(1000.0f,(float)px/plotW);
+            const float binPos=juce::jlimit(1.0f,(float)(NocturneEQAudioProcessor::analyserBins-2),hz*4096.0f/(float)juce::jmax(1.0,owner.processor.getSampleRate()));
+            const int bin=(int)binPos;const float frac=binPos-(float)bin;
+            const auto read=[&](int index){return owner.spectrumFrozen?owner.frozenSpectrum[(size_t)index]:owner.processor.getSpectrumBin(index);};
+            const float level=juce::jmap(frac,read(bin),read(bin+1));
+            const float y=h-22.0f-level*h*0.84f;
+            points.emplace_back((float)px,y);
+            const float held=juce::jmax(level,juce::jmap(frac,owner.peakHold[(size_t)bin],owner.peakHold[(size_t)(bin+1)]));
+            peakPoints.emplace_back((float)px,h-22.0f-held*h*0.84f);
+        }
+        const auto makeSmooth=[](const std::vector<juce::Point<float>>& pts){
+            juce::Path path;if(pts.empty())return path;path.startNewSubPath(pts.front());
+            for(size_t i=1;i+1<pts.size();++i){const auto mid=(pts[i]+pts[i+1])*0.5f;path.quadraticTo(pts[i],mid);}
+            if(pts.size()>1)path.lineTo(pts.back());return path;
+        };
+        spectrum=makeSmooth(points);peak=makeSmooth(peakPoints);
+        juce::Path area=spectrum;area.lineTo(plotW,h-22.0f);area.lineTo(0.0f,h-22.0f);area.closeSubPath();
+        juce::ColourGradient grad(juce::Colour(0xffbd8cf0).withAlpha(0.27f),0,h*0.18f,juce::Colour(0xff76509a).withAlpha(0.008f),0,h-22.0f,false);
+        g.setGradientFill(grad);g.fillPath(area);
+        g.setColour(juce::Colour(0xffd8c4ee).withAlpha(0.44f));g.strokePath(peak,juce::PathStrokeType(0.9f));
+        g.setColour(owner.spectrumFrozen?juce::Colour(0xffffcf70):juce::Colour(0xffc99af8));g.strokePath(spectrum,juce::PathStrokeType(1.65f));
+    }
+    juce::Path response;std::vector<juce::Point<float>> responsePts;responsePts.reserve((size_t)plotW);
+    for(int px=0;px<(int)plotW;++px){
+        const float hz=20.0f*std::pow(1000.0f,(float)px/plotW);
+        const float db=owner.processor.getResponseDbAt(hz);
+        responsePts.emplace_back((float)px,h*(0.5f-juce::jlimit(-24.0f,24.0f,db)/48.0f));
+    }
+    if(!responsePts.empty()){
+        response.startNewSubPath(responsePts.front());
+        for(size_t i=1;i+1<responsePts.size();++i){const auto mid=(responsePts[i]+responsePts[i+1])*0.5f;response.quadraticTo(responsePts[i],mid);}
+        if(responsePts.size()>1)response.lineTo(responsePts.back());
+    }
+    juce::Path responseFill=response;responseFill.lineTo(plotW,h*0.5f);responseFill.lineTo(0.0f,h*0.5f);responseFill.closeSubPath();
+    g.setColour(juce::Colour(0xffb47be8).withAlpha(0.10f));g.fillPath(responseFill);
+    g.setColour(juce::Colour(0xffe0c5ff));g.strokePath(response,juce::PathStrokeType(2.0f));
+    for(int b=0;b<NocturneEQAudioProcessor::bandCount;++b){
+        if(owner.processor.parameters.getRawParameterValue(key(b,"enabled"))->load()<0.5f)continue;
+        const float f=owner.processor.parameters.getRawParameterValue(key(b,"frequency"))->load();
+        const float v=owner.processor.parameters.getRawParameterValue(key(b,"gain"))->load();
+        const float x=plotW*std::log(f/20.0f)/std::log(1000.0f),y=h*(0.5f-v/48.0f);
+        const auto colour=bandColour(b);
+        g.setColour(colour.withAlpha(b==owner.selected?0.20f:0.09f));g.fillEllipse(x-14,y-14,28,28);
+        g.setColour(b==owner.selected?juce::Colour(0xfff6edff):colour);g.fillEllipse(x-5.5f,y-5.5f,11,11);
+        g.setColour(juce::Colour(0xff09070e));g.drawEllipse(x-5.5f,y-5.5f,11,11,1.0f);
+        if(b==owner.selected){g.setColour(colour);g.drawEllipse(x-10,y-10,20,20,1.4f);}
+    }
+    // Dedicated stereo peak meters at the right edge of the graph.
+    const float meterX=plotW+9.0f,meterTop=18.0f,meterHeight=juce::jmax(40.0f,h-52.0f);
+    g.setColour(juce::Colour(0xff1c1e28));g.fillRoundedRectangle(meterX,meterTop,7.0f,meterHeight,3.0f);
+    g.fillRoundedRectangle(meterX+11.0f,meterTop,7.0f,meterHeight,3.0f);
+    const float inDb=juce::Decibels::gainToDecibels(owner.processor.getInputPeak(),-60.0f);
+    const float outDb=juce::Decibels::gainToDecibels(owner.processor.getOutputPeak(),-60.0f);
+    const float inHeight=juce::jmap(juce::jlimit(-60.0f,0.0f,inDb),-60.0f,0.0f,0.0f,meterHeight);
+    const float outHeight=juce::jmap(juce::jlimit(-60.0f,0.0f,outDb),-60.0f,0.0f,0.0f,meterHeight);
+    g.setColour(juce::Colour(0xff8e63c0));g.fillRoundedRectangle(meterX,meterTop+meterHeight-inHeight,7.0f,inHeight,2.5f);
+    g.setColour(juce::Colour(0xffb5d98b));g.fillRoundedRectangle(meterX+11.0f,meterTop+meterHeight-outHeight,7.0f,outHeight,2.5f);
+    g.setFont(8.0f);g.setColour(juce::Colour(0xff8e8996));g.drawText("IN",meterX-1.0f,meterTop+meterHeight+5.0f,10.0f,10.0f,juce::Justification::centred);
+    g.drawText("OUT",meterX+9.0f,meterTop+meterHeight+5.0f,14.0f,10.0f,juce::Justification::centred);
+}
+void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
+    g.fillAll(juce::Colour(0xff09080e));
+    auto r=getLocalBounds().toFloat().reduced(8.0f);
+    g.setColour(juce::Colour(0xff111018));g.fillRoundedRectangle(r,9.0f);
+    g.setColour(juce::Colour(0xff3c3048));g.drawRoundedRectangle(r,9.0f,1.0f);
+    g.setColour(juce::Colour(0xff27232f));g.drawHorizontalLine(54,16.0f,(float)getWidth()-16.0f);
+    g.drawHorizontalLine(getHeight()-49,16.0f,(float)getWidth()-16.0f);
+    g.setColour(juce::Colour(0xff766b80));g.setFont(9.0f);
+    g.drawText("NOCTURNE FX  •  PARAMETRIC EQUALIZER",18,getHeight()-22,300,12,juce::Justification::left);
+}
+void NocturneEQAudioProcessorEditor::resized(){
+    auto area=getLocalBounds().reduced(18);
+    auto header=area.removeFromTop(42);
+    logo.setBounds(header.removeFromLeft(176).withSizeKeepingCentre(166,38));
+    auto topRight=header.removeFromRight(310);
+    abButton.setBounds(topRight.removeFromRight(76).reduced(2,5));
+    bypass.setBounds(topRight.removeFromRight(88).reduced(2,5));
+    addButton.setBounds(topRight.removeFromRight(82).reduced(2,5));
+    area.removeFromTop(7);
+    auto footer=area.removeFromBottom(42);
+    auto modeArea=footer.removeFromRight(132);channelMode.setBounds(modeArea.reduced(2,5));
+    analyzer.setBounds(footer.removeFromLeft(104).reduced(2,5));
+    freezeSpectrum.setBounds(footer.removeFromLeft(88).reduced(2,5));
+    mixView.setBounds(footer.removeFromLeft(100).reduced(2,5));
+    footer.removeFromLeft(12);
+    deleteButton.setBounds(footer.removeFromRight(82).reduced(2,5));
+    resetButton.setBounds(footer.removeFromRight(82).reduced(2,5));
+    auto controls=area.removeFromBottom(106);
+    bandLabel.setBounds(controls.removeFromTop(18));
+    auto row=controls;
+    auto left=row.removeFromLeft(112);
+    bandPicker.setBounds(left.removeFromTop(27).reduced(1));
+    active.setBounds(left.removeFromTop(27).reduced(1));
+    type.setBounds(left.removeFromTop(29).reduced(1));
+    auto dial=[&](juce::Label& label,juce::Slider& slider,int width){
+        auto cell=row.removeFromLeft(width);
+        label.setBounds(cell.removeFromTop(15));
+        slider.setBounds(cell.reduced(1,0));
+    };
+    dial(fLabel,freq,160);
+    dial(gLabel,gain,150);
+    dial(qLabel,q,150);
+    auto outputCell=row.removeFromRight(150);
+    outLabel.setBounds(outputCell.removeFromTop(15));
+    output.setBounds(outputCell.reduced(1,0));
+    graph.setBounds(area.reduced(0,1));
+}
+void NocturneEQAudioProcessorEditor::timerCallback(){
+    if(!spectrumFrozen)for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i){const float v=processor.getSpectrumBin(i);peakHold[(size_t)i]=juce::jmax(v,peakHold[(size_t)i]*0.985f);}
+    graph.repaint();
+}

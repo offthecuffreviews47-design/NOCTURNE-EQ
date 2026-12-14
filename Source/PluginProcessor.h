@@ -1,0 +1,78 @@
+#pragma once
+#include <JuceHeader.h>
+#include <array>
+#include <atomic>
+#include "MixRegistry.h"
+
+class NocturneEQAudioProcessor final : public juce::AudioProcessor
+{
+public:
+    static constexpr int bandCount = 48;
+    static constexpr int analyserBins = NocturneMixRegistry::spectrumBins;
+    NocturneEQAudioProcessor();
+    ~NocturneEQAudioProcessor() override;
+    void prepareToPlay(double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override;
+    bool isBusesLayoutSupported(const BusesLayout&) const override;
+    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override { return {}; }
+    void changeProgramName(int, const juce::String&) override {}
+    void getStateInformation(juce::MemoryBlock&) override;
+    void setStateInformation(const void*, int) override;
+    juce::AudioProcessorValueTreeState parameters;
+    float getSpectrumBin(int index) const noexcept { return spectrum[static_cast<size_t>(juce::jlimit(0, analyserBins - 1, index))].load(std::memory_order_relaxed); }
+    int getMixSlot() const noexcept { return mixHandle.slot; }
+    std::uint32_t getMixInstanceId() const noexcept { return mixHandle.id; }
+    static std::uint32_t getMixInstanceIdAt(int slot) noexcept { return NocturneMixRegistry::instanceId(slot); }
+    static float getMixSpectrumBin(int slot, int index) noexcept { return NocturneMixRegistry::spectrumAt(slot, index); }
+    float getResponseDbAt(float frequencyHz) const noexcept;
+    float getInputPeak() const noexcept { return inputPeak.load(std::memory_order_relaxed); }
+    float getOutputPeak() const noexcept { return outputPeak.load(std::memory_order_relaxed); }
+    std::atomic<float>* globalBypass = nullptr;
+    std::atomic<float>* outputGainDb = nullptr;
+    std::atomic<float>* globalChannelMode = nullptr;
+private:
+    struct Coefficients { float b0=1, b1=0, b2=0, a1=0, a2=0; };
+    struct ChannelState {
+        float z1=0, z2=0;
+        float process(float x, const Coefficients& c) noexcept {
+            const float y=c.b0*x+z1; z1=c.b1*x-c.a1*y+z2; z2=c.b2*x-c.a2*y; return y;
+        }
+        void reset() noexcept { z1=z2=0; }
+    };
+    struct Band {
+        std::atomic<float>* enabled=nullptr; std::atomic<float>* frequency=nullptr;
+        std::atomic<float>* gain=nullptr; std::atomic<float>* q=nullptr;
+        std::atomic<float>* type=nullptr;
+        Coefficients current, target;
+        std::array<ChannelState,2> state{};
+        float lastFrequency=-1, lastGain=999, lastQ=-1, lastType=-1;
+        bool wasEnabled=false;
+    };
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    static Coefficients makeCoefficients(double, float, float, float, int) noexcept;
+    void updateBand(Band&) noexcept;
+    void pushAnalyserSamples(const float*, const float*, int) noexcept;
+    void performAnalysis() noexcept;
+    std::array<Band,bandCount> bands{};
+    double currentSampleRate=44100.0;
+    juce::dsp::FFT fft{12};
+    juce::dsp::WindowingFunction<float> window{4096, juce::dsp::WindowingFunction<float>::hann};
+    std::array<float,8192> fftBuffer{};
+    std::array<float,4096> analysisFifo{};
+    int analysisFifoIndex=0;
+    std::array<std::atomic<float>,analyserBins> spectrum{};
+    NocturneMixRegistry::Handle mixHandle{};
+    std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessor)
+};

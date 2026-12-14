@@ -42,6 +42,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     setSize(1280,820); setResizable(true,true); setResizeLimits(1040,700,2200,1400);
     setLookAndFeel(&interfaceLookAndFeel);
     logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
+    headerImage=juce::ImageFileFormat::loadFrom(BinaryData::nocturne_header_jpg,BinaryData::nocturne_header_jpgSize);
     auto knobOnImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_on_png, BinaryData::knob_on_pngSize);
     auto knobOffImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_off_png, BinaryData::knob_off_pngSize);
     if (knobOnImage.isValid()) knobOnImage = knobOnImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);
@@ -366,12 +367,14 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
     juce::ColourGradient shell(juce::Colour(0xff1a1420),0.0f,0.0f,juce::Colour(0xff09080e),0.0f,(float)getHeight(),false);
     g.setGradientFill(shell);g.fillRoundedRectangle(frame,12.0f);
     g.setColour(juce::Colour(0xff59416b));g.drawRoundedRectangle(frame,12.0f,1.0f);
-    // Architectural frame: restrained violet light rails and dark machined-metal separators.
-    // Thorned silver-violet vines frame the wordmark, echoing the NOCTURNE FX guitar instrument.
-    drawNocturneVine(g,18.0f,8.0f,0.76f,false);
-    drawNocturneVine(g,238.0f,8.0f,0.68f,true);
-    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.48f));g.drawHorizontalLine(70,18.0f,(float)getWidth()-18.0f);
-    g.setColour(juce::Colour(0xff33283c));g.drawHorizontalLine(104,18.0f,(float)getWidth()-18.0f);
+    // Generated fractured-stone header artwork sits behind the real, scalable JUCE wordmark and controls.
+    if(headerImage.isValid()) {
+        g.drawImage(headerImage,6,6,getWidth()-12,116,0,0,headerImage.getWidth(),headerImage.getHeight());
+        g.setColour(juce::Colour(0xff05040a).withAlpha(0.22f));
+        g.fillRect(6,6,getWidth()-12,116);
+    }
+    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.58f));g.drawHorizontalLine(122,18.0f,(float)getWidth()-18.0f);
+    g.setColour(juce::Colour(0xff33283c));g.drawHorizontalLine(124,18.0f,(float)getWidth()-18.0f);
     auto dock=juce::Rectangle<float>(16.0f,(float)getHeight()-208.0f,(float)getWidth()-32.0f,158.0f);
     juce::ColourGradient metal(juce::Colour(0xff211a29),0.0f,dock.getY(),juce::Colour(0xff100e16),0.0f,dock.getBottom(),false);
     g.setGradientFill(metal);g.fillRoundedRectangle(dock,9.0f);
@@ -383,8 +386,8 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
 }
 void NocturneEQAudioProcessorEditor::resized(){
     auto area=getLocalBounds().reduced(16);
-    auto header=area.removeFromTop(64);
-    logo.setBounds(header.removeFromLeft(250).withSizeKeepingCentre(218,52));
+    auto header=area.removeFromTop(118);
+    logo.setBounds(header.removeFromLeft(400).withSizeKeepingCentre(360,96));
     auto right=header.removeFromRight(430);
     addButton.setBounds(right.removeFromRight(84).reduced(2,4));
     bypass.setBounds(right.removeFromRight(86).reduced(2,4));

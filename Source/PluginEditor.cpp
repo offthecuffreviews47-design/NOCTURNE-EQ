@@ -11,7 +11,7 @@ juce::Colour bandColour(int i){ return juce::Colour::fromHSV(std::fmod(0.73f+i*0
 }
 NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioProcessor& p)
  : AudioProcessorEditor(&p), processor(p), graph(*this) {
-    setSize(1240,800); setResizable(true,true); setResizeLimits(900,620,2200,1400);
+    setSize(1080,720); setResizable(true,true); setResizeLimits(900,640,1800,1200);
     logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
     auto knobOnImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_on_png, BinaryData::knob_on_pngSize);
     auto knobOffImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_off_png, BinaryData::knob_off_pngSize);
@@ -55,7 +55,8 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     freezeSpectrum.setButtonText("FREEZE");freezeSpectrum.setColour(juce::ToggleButton::textColourId,text);freezeSpectrum.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(freezeSpectrum);
     for(auto* b:{&addButton,&deleteButton,&resetButton,&abButton,&grabButton,&captureReferenceButton,&matchButton,&undoButton,&redoButton}){b->setColour(juce::TextButton::buttonColourId,panel2);b->setColour(juce::TextButton::textColourOffId,text);addAndMakeVisible(*b);}
     grabButton.setTooltip("Create editable EQ bands from peaks in the frozen spectrum.");captureReferenceButton.setTooltip("Capture the current spectrum as the EQ Match reference.");matchButton.setTooltip("Create EQ bands that move the current spectrum toward the captured reference.");
-    grabButton.setClickingTogglesState(true);\n    grabButton.onClick=[this]{if(grabButton.getToggleState()){grabSpectrum();grabButton.setButtonText("GRAB ON");}else{spectrumFrozen=false;freezeSpectrum.setToggleState(false,juce::dontSendNotification);grabButton.setButtonText("SPECTRUM GRAB");graph.repaint();}};\n    captureReferenceButton.onClick=[this]{for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)referenceSpectrum[(size_t)i]=processor.getSpectrumBin(i);referenceCaptured=true;captureReferenceButton.setButtonText("REF CAPTURED");};matchButton.onClick=[this]{matchSpectrum();};undoButton.onClick=[this]{undoEdit();};redoButton.onClick=[this]{redoEdit();};
+    grabButton.setClickingTogglesState(true);
+    grabButton.onClick=[this]{if(grabButton.getToggleState()){grabSpectrum();grabButton.setButtonText("GRAB ON");}else{spectrumFrozen=false;freezeSpectrum.setToggleState(false,juce::dontSendNotification);grabButton.setButtonText("SPECTRUM GRAB");graph.repaint();}};\n    captureReferenceButton.onClick=[this]{for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)referenceSpectrum[(size_t)i]=processor.getSpectrumBin(i);referenceCaptured=true;captureReferenceButton.setButtonText("REF CAPTURED");};matchButton.onClick=[this]{matchSpectrum();};undoButton.onClick=[this]{undoEdit();};redoButton.onClick=[this]{redoEdit();};
     lastStateXml=processor.parameters.copyState().toXmlString();
     addAndMakeVisible(graph);
     fa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,key(0,"frequency"),freq);
@@ -325,19 +326,23 @@ void NocturneEQAudioProcessorEditor::resized(){
     bypass.setBounds(topRight.removeFromRight(88).reduced(2,5));
     addButton.setBounds(topRight.removeFromRight(82).reduced(2,5));
     area.removeFromTop(7);
-    auto footer=area.removeFromBottom(42);
-    auto modeArea=footer.removeFromRight(132);channelMode.setBounds(modeArea.reduced(2,5));
-    auto sourceArea=footer.removeFromRight(112);analyzerSource.setBounds(sourceArea.reduced(2,5));
-    auto smoothingArea=footer.removeFromRight(82);analyzerSmoothing.setBounds(smoothingArea.reduced(2,5));
-    auto phaseArea=footer.removeFromRight(126);phaseMode.setBounds(phaseArea.reduced(2,5));
-    analyzer.setBounds(footer.removeFromLeft(104).reduced(2,5));
-    freezeSpectrum.setBounds(footer.removeFromLeft(88).reduced(2,5));
-    mixView.setBounds(footer.removeFromLeft(100).reduced(2,5));
-    sketch.setBounds(footer.removeFromLeft(96).reduced(2,5));
-    grabButton.setBounds(footer.removeFromLeft(112).reduced(2,5));captureReferenceButton.setBounds(footer.removeFromLeft(104).reduced(2,5));matchButton.setBounds(footer.removeFromLeft(84).reduced(2,5));
-    footer.removeFromLeft(12);
-    deleteButton.setBounds(footer.removeFromRight(82).reduced(2,5));
-    resetButton.setBounds(footer.removeFromRight(82).reduced(2,5));
+    auto footerArea=area.removeFromBottom(68);
+    auto footerTop=footerArea.removeFromTop(34);
+    analyzer.setBounds(footerTop.removeFromLeft(104).reduced(2,3));
+    freezeSpectrum.setBounds(footerTop.removeFromLeft(88).reduced(2,3));
+    mixView.setBounds(footerTop.removeFromLeft(100).reduced(2,3));
+    sketch.setBounds(footerTop.removeFromLeft(96).reduced(2,3));
+    grabButton.setBounds(footerTop.removeFromLeft(112).reduced(2,3));
+    captureReferenceButton.setBounds(footerTop.removeFromLeft(104).reduced(2,3));
+    matchButton.setBounds(footerTop.removeFromLeft(84).reduced(2,3));
+    auto footerBottom=footerArea;
+    footer.setBounds(footerBottom.removeFromLeft(205).reduced(4,4));
+    auto modeArea=footerBottom.removeFromRight(132);channelMode.setBounds(modeArea.reduced(2,3));
+    auto sourceArea=footerBottom.removeFromRight(112);analyzerSource.setBounds(sourceArea.reduced(2,3));
+    auto smoothingArea=footerBottom.removeFromRight(82);analyzerSmoothing.setBounds(smoothingArea.reduced(2,3));
+    auto phaseArea=footerBottom.removeFromRight(126);phaseMode.setBounds(phaseArea.reduced(2,3));
+    deleteButton.setBounds(footerBottom.removeFromRight(82).reduced(2,3));
+    resetButton.setBounds(footerBottom.removeFromRight(82).reduced(2,3));
     auto controls=area.removeFromBottom(278); // Room for band routing and filter slope controls.
     bandLabel.setBounds(controls.removeFromTop(18));
     auto row=controls;

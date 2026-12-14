@@ -361,22 +361,33 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
             g.setColour(juce::Colour(0xfffff2ff));g.drawFittedText(readout,tag.toNearestInt().reduced(4,1),juce::Justification::centred,1);
         }
     }
-    // Return to the full component coordinates for the dedicated meter gutters.
+    // Return to full component coordinates and draw independent L/R meters in the graph gutters.
     g.addTransform(juce::AffineTransform::translation(-28.0f, 0.0f));
-    // Left-side stereo meter pair mirrors the existing right-side pair.
-    const float meterTop=22.0f,meterHeight=juce::jmax(40.0f,h-66.0f);
-    const float inDb=juce::Decibels::gainToDecibels(owner.processor.getInputPeak(),-60.0f);
-    const float outDb=juce::Decibels::gainToDecibels(owner.processor.getOutputPeak(),-60.0f);
-    const float inHeight=juce::jmap(juce::jlimit(-60.0f,0.0f,inDb),-60.0f,0.0f,0.0f,meterHeight);
-    const float outHeight=juce::jmap(juce::jlimit(-60.0f,0.0f,outDb),-60.0f,0.0f,0.0f,meterHeight);
-    const float meterW=6.0f;
-    const float inMeterX=12.0f,outMeterX=w-35.0f;
-    g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(inMeterX,meterTop,meterW,meterHeight,3.0f);g.fillRoundedRectangle(inMeterX+9.0f,meterTop,meterW,meterHeight,3.0f);
-    g.setColour(juce::Colour(0xffa875d7));g.fillRoundedRectangle(inMeterX,meterTop+meterHeight-inHeight,meterW,inHeight,2.5f);g.fillRoundedRectangle(inMeterX+9.0f,meterTop+meterHeight-inHeight,meterW,inHeight,2.5f);
-    g.setFont(8.0f);g.setColour(juce::Colour(0xffbca9ca));g.drawText("IN",inMeterX-2.0f,meterTop+meterHeight+5.0f,24.0f,10.0f,juce::Justification::centred);
-    g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(outMeterX,meterTop,meterW,meterHeight,3.0f);g.fillRoundedRectangle(outMeterX+9.0f,meterTop,meterW,meterHeight,3.0f);
-    g.setColour(juce::Colour(0xffb5d98b));g.fillRoundedRectangle(outMeterX,meterTop+meterHeight-outHeight,meterW,outHeight,2.5f);g.fillRoundedRectangle(outMeterX+9.0f,meterTop+meterHeight-outHeight,meterW,outHeight,2.5f);
-    g.setFont(8.0f);g.setColour(juce::Colour(0xffbca9ca));g.drawText("OUT",outMeterX-3.0f,meterTop+meterHeight+5.0f,28.0f,10.0f,juce::Justification::centred);
+    const float meterTop=34.0f,meterHeight=juce::jmax(48.0f,h-88.0f);
+    const float meterW=5.0f, meterGap=3.0f;
+    const float inX=8.0f,outX=w-8.0f-(meterW*2.0f+meterGap);
+    const juce::Colour meterTrack(0xff17131f);
+    auto drawMeter=[&](float x,float peak,juce::Colour accent,const juce::String& channel){
+        const float db=juce::Decibels::gainToDecibels(peak,-60.0f);
+        const float level=juce::jmap(juce::jlimit(-60.0f,0.0f,db),-60.0f,0.0f,0.0f,meterHeight);
+        g.setColour(meterTrack);g.fillRoundedRectangle(x,meterTop,meterW,meterHeight,2.5f);
+        g.setColour(accent.withAlpha(0.92f));g.fillRoundedRectangle(x,meterTop+meterHeight-level,meterW,level,2.0f);
+        g.setColour(juce::Colour(0xffbca9ca));g.setFont(7.0f);
+        g.drawText(channel,(int)x-1,(int)(meterTop+meterHeight+3.0f),meterW+2.0f,9,juce::Justification::centred);
+    };
+    for(int tick : {-48,-24,-12,-6,0}){
+        const float y=meterTop+meterHeight*(1.0f-(float)(tick+60)/60.0f);
+        g.setColour(juce::Colour(0xffbca9ca).withAlpha(0.38f));
+        g.drawHorizontalLine((int)y,inX-2.0f,inX+meterW*2.0f+meterGap+2.0f);
+        g.drawHorizontalLine((int)y,outX-2.0f,outX+meterW*2.0f+meterGap+2.0f);
+    }
+    drawMeter(inX,owner.processor.getInputChannelPeak(0),juce::Colour(0xffa875d7),"L");
+    drawMeter(inX+meterW+meterGap,owner.processor.getInputChannelPeak(1),juce::Colour(0xffa875d7),"R");
+    drawMeter(outX,owner.processor.getOutputChannelPeak(0),juce::Colour(0xffb5d98b),"L");
+    drawMeter(outX+meterW+meterGap,owner.processor.getOutputChannelPeak(1),juce::Colour(0xffb5d98b),"R");
+    g.setFont(7.0f);g.setColour(juce::Colour(0xffc9b9d4));
+    g.drawText("IN",inX-1.0f,meterTop-13.0f,18.0f,10.0f,juce::Justification::centred);
+    g.drawText("OUT",outX-2.0f,meterTop-13.0f,20.0f,10.0f,juce::Justification::centred);
 }
 void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
     g.fillAll(juce::Colour(0xff050509));
@@ -400,7 +411,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     const int oy=juce::roundToInt(((float)getHeight()-designH*scale)*0.5f);
     auto b=[&](int x,int y,int w,int h){return juce::Rectangle<int>(ox+juce::roundToInt(x*scale),oy+juce::roundToInt(y*scale),juce::jmax(1,juce::roundToInt(w*scale)),juce::jmax(1,juce::roundToInt(h*scale)));};
     logo.setBounds(b(190,4,660,90));
-    addButton.setBounds(b(300,82,76,30));bypass.setBounds(b(380,82,76,30));abButton.setBounds(b(460,82,76,30));undoButton.setBounds(b(540,82,76,30));redoButton.setBounds(b(620,82,76,30));bandPreset.setBounds(b(710,82,180,30));
+    addButton.setBounds(b(225,82,76,30));bypass.setBounds(b(307,82,76,30));abButton.setBounds(b(389,82,76,30));undoButton.setBounds(b(471,82,76,30));redoButton.setBounds(b(553,82,76,30));bandPreset.setBounds(b(635,82,180,30));
     analyzer.setBounds(b(183,116,92,30));freezeSpectrum.setBounds(b(280,116,92,30));mixView.setBounds(b(377,116,92,30));sketch.setBounds(b(474,116,92,30));grabButton.setBounds(b(571,116,92,30));captureReferenceButton.setBounds(b(668,116,92,30));matchButton.setBounds(b(765,116,92,30));
     graph.setBounds(b(110,176,820,258));
     auto selectors=b(156,442,728,34);
@@ -412,7 +423,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     const int dynX[]={116,311,506,701};juce::Label* labels[]={&dynThresholdLabel,&dynRangeLabel,&dynAttackLabel,&dynReleaseLabel};juce::Slider* sliders[]={&dynThreshold,&dynRange,&dynAttack,&dynRelease};
     for(int i=0;i<4;++i){labels[i]->setBounds(b(dynX[i],628,180,16));sliders[i]->setBounds(b(dynX[i],644,190,42));labels[i]->setVisible(show);sliders[i]->setVisible(show);}
     footer.setBounds(b(18,686,190,28));
-    channelMode.setBounds(b(916,686,104,28));analyzerSource.setBounds(b(822,686,94,28));analyzerSmoothing.setBounds(b(756,686,66,28));phaseMode.setBounds(b(644,686,112,28));resetButton.setBounds(b(576,686,68,28));deleteButton.setBounds(b(506,686,70,28));
+    deleteButton.setBounds(b(251,686,70,28));resetButton.setBounds(b(326,686,68,28));phaseMode.setBounds(b(399,686,112,28));analyzerSmoothing.setBounds(b(516,686,66,28));analyzerSource.setBounds(b(587,686,94,28));channelMode.setBounds(b(686,686,104,28));
     std::array<juce::Component*,6> footerComponents{{&deleteButton,&resetButton,&phaseMode,&analyzerSmoothing,&analyzerSource,&channelMode}};
     for(auto* component : footerComponents) component->setVisible(!show);
 }

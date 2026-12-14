@@ -110,7 +110,6 @@ private:
     NocturneEQAudioProcessor& processor;
     Graph graph;
     juce::Image logoImage, headerImage, backgroundImage;
-    std::unique_ptr<juce::Drawable> vineFrame;
     NocturneInterfaceLookAndFeel interfaceLookAndFeel;
     NocturneKnobLookAndFeel knobLookAndFeel;
     juce::ImageComponent logo;

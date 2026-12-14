@@ -50,7 +50,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
 NocturneEQAudioProcessor::~NocturneEQAudioProcessor(){ NocturneMixRegistry::unregisterInstance(mixHandle); }
 void NocturneEQAudioProcessor::prepareToPlay(double sr,int){
  currentSampleRate=sr; analysisFifoIndex=0; analysisFifo.fill(0); fftBuffer.fill(0);
- for(auto& b:bands){ for(auto& channel:b.stageState)for(auto& s:channel)s.reset(); b.detectorEnvelope.fill(0.0f); b.lastFrequency=-1; b.wasEnabled=false; }
+ for(auto& b:bands){ for(auto& channel:b.stageState)for(auto& s:channel)s.reset(); b.detectorEnvelope.fill(0.0f); for(auto& s:b.detectorState)s.reset(); b.lastFrequency=-1; b.wasEnabled=false; }
 }
 void NocturneEQAudioProcessor::releaseResources(){for(auto& b:bands)for(auto& channel:b.stageState)for(auto& s:channel)s.reset();}
 bool NocturneEQAudioProcessor::isBusesLayoutSupported(const BusesLayout& l)const{
@@ -91,6 +91,7 @@ void NocturneEQAudioProcessor::updateBand(Band& b)noexcept{
    b.target[(size_t)stage]=makeCoefficients(currentSampleRate,f,g,stageQ,(int)t);
    if(!b.wasEnabled)b.current[(size_t)stage]=b.target[(size_t)stage];
   }
+  b.detectorCoefficients=makeCoefficients(currentSampleRate,f,0.0f,qv,6);
   b.lastFrequency=f;b.lastGain=g;b.lastQ=qv;b.lastType=t;b.lastSlope=sv;b.lastDynamicGain=dynamicGain;b.wasEnabled=true;
  }
 }
@@ -179,7 +180,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
     const int bandMode=b.channel?juce::roundToInt(b.channel->load(std::memory_order_relaxed)):0;
     const bool processBand=(bandMode==0?processThisChannel:(bandMode==1?true:(bandMode==2?ch==0:(bandMode==3?ch==1:ch==bandMode-4))));
     if(!processBand)continue;
-    if(b.dynamicEnabled && b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f){const float magnitude=std::abs(x);const float ms=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;const float rs=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;const float ca=std::exp(-1.0f/(float)(currentSampleRate*ms));const float cr=std::exp(-1.0f/(float)(currentSampleRate*rs));float& env=b.detectorEnvelope[(size_t)ch];env=(magnitude>env?ca:cr)*env+(1.0f-(magnitude>env?ca:cr))*magnitude;}
+    if(b.dynamicEnabled && b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f){const float magnitude=std::abs(b.detectorState[(size_t)ch].process(x,b.detectorCoefficients));const float ms=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;const float rs=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;const float ca=std::exp(-1.0f/(float)(currentSampleRate*ms));const float cr=std::exp(-1.0f/(float)(currentSampleRate*rs));float& env=b.detectorEnvelope[(size_t)ch];env=(magnitude>env?ca:cr)*env+(1.0f-(magnitude>env?ca:cr))*magnitude;}
     constexpr float smooth=0.0025f;
     for(int stage=0;stage<b.activeStages;++stage){ auto& sc=b.current[(size_t)stage];const auto& st=b.target[(size_t)stage];sc.b0+=(st.b0-sc.b0)*smooth;sc.b1+=(st.b1-sc.b1)*smooth;sc.b2+=(st.b2-sc.b2)*smooth;sc.a1+=(st.a1-sc.a1)*smooth;sc.a2+=(st.a2-sc.a2)*smooth;x=b.stageState[(size_t)ch][(size_t)stage].process(x,sc); }
    }

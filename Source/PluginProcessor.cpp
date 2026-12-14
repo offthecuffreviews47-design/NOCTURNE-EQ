@@ -114,16 +114,17 @@ void NocturneEQAudioProcessor::rebuildLinearPhaseKernel() noexcept {
  for(int k=0;k<=half;++k){
   const float hz=(float)k*(float)currentSampleRate/(float)fftSize;
   const float mag=juce::Decibels::decibelsToGain(getResponseDbAt(juce::jmax(1.0f,hz)));
-  linearFFTBuffer[(size_t)(2*k)]=mag;
-  if(k>0&&k<half)linearFFTBuffer[(size_t)(2*(fftSize-k))]=mag;
+  if(k==0)linearFFTBuffer[0]=mag;
+  else if(k==half)linearFFTBuffer[1]=mag;
+  else linearFFTBuffer[(size_t)(2*k)]=mag;
  }
- linearFFT.perform(linearFFTBuffer.data(),linearFFTBuffer.data(),true);
+ linearFFT.performRealOnlyInverseTransform(linearFFTBuffer.data());
  double sum=0.0;
  for(int tap=0;tap<linearPhaseTaps;++tap){
   const int index=(tap-center+fftSize)%fftSize;
   const float phase=juce::MathConstants<float>::twoPi*(float)tap/(float)(linearPhaseTaps-1);
   const float window=0.42f-0.5f*std::cos(phase)+0.08f*std::cos(2.0f*phase);
-  const float value=linearFFTBuffer[(size_t)(2*index)]/(float)fftSize*window;
+  const float value=linearFFTBuffer[(size_t)index]/(float)fftSize*window;
   linearPhaseKernel[(size_t)tap]=value;sum+=value;
  }
  if(std::abs(sum)>1.0e-9)for(auto& v:linearPhaseKernel)v=(float)(v/sum);

@@ -43,6 +43,7 @@ public:
     std::atomic<float>* outputGainDb = nullptr;
     std::atomic<float>* globalChannelMode = nullptr;
     std::atomic<float>* analyzerSource = nullptr;
+    std::atomic<float>* phaseMode = nullptr;
     std::atomic<int> learnedMidiCC{-1}, midiCCValue{-1}, midiCCCounter{0};
 private:
     struct Coefficients { float b0=1, b1=0, b2=0, a1=0, a2=0; };
@@ -74,6 +75,7 @@ private:
     void updateBand(Band&) noexcept;
     void pushAnalyserSamples(const float*, const float*, int) noexcept;
     void performAnalysis() noexcept;
+    void rebuildLinearPhaseKernel() noexcept;
     std::array<Band,bandCount> bands{};
     double currentSampleRate=44100.0;
     juce::dsp::FFT fft{12};
@@ -82,6 +84,14 @@ private:
     std::array<float,4096> analysisFifo{};
     int analysisFifoIndex=0;
     std::array<std::atomic<float>,analyserBins> spectrum{};
+    static constexpr int linearPhaseTaps=513;
+    juce::dsp::FFT linearFFT{10};
+    std::array<float,2048> linearFFTBuffer{};
+    std::array<float,linearPhaseTaps> linearPhaseKernel{};
+    std::array<std::array<float,linearPhaseTaps>,maxAudioChannels> linearPhaseHistory{};
+    std::array<int,maxAudioChannels> linearPhaseWrite{};
+    std::atomic<bool> linearPhaseDirty{true};
+    int lastPhaseMode=-1;
     NocturneMixRegistry::Handle mixHandle{};
     std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessor)

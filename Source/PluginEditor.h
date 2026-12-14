@@ -62,7 +62,7 @@ private:
     juce::ImageComponent logo;
     juce::Label bandLabel, fLabel, gLabel, qLabel, outLabel, footer;
     juce::ComboBox bandPicker, type, channelMode, bandChannel, analyzerSource, slope;
-    juce::ToggleButton dynamicBand;
+    juce::ToggleButton dynamicBand, midiLearn;
     juce::Slider dynThreshold,dynRange,dynAttack,dynRelease;
     juce::Slider freq, gain, q, output;
     juce::ToggleButton active, bypass, analyzer, mixView, freezeSpectrum, sketch;
@@ -77,7 +77,7 @@ private:
     bool referenceCaptured=false;
     std::vector<juce::ValueTree> undoStates,redoStates;
     juce::String lastStateXml;
-    int historyTick=0;
+    int historyTick=0, lastMidiCounter=0, lastLearnedCC=-1;
     void undoEdit(); void redoEdit(); void grabSpectrum(); void matchSpectrum();
     std::array<float, NocturneEQAudioProcessor::analyserBins> frozenSpectrum{};
     std::array<float, NocturneEQAudioProcessor::analyserBins> peakHold{};

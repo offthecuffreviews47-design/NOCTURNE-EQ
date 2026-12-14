@@ -89,10 +89,10 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
 }
 NocturneEQAudioProcessorEditor::~NocturneEQAudioProcessorEditor(){stopTimer();for(auto* s:{&freq,&gain,&q,&output})s->setLookAndFeel(nullptr);setLookAndFeel(nullptr);}
 float NocturneEQAudioProcessorEditor::frequencyToX(float f)const{
-    return 24.0f+(graph.getWidth()-58.0f)*std::log(juce::jlimit(20.0f,20000.0f,f)/20.0f)/std::log(1000.0f);
+    return 28.0f+(graph.getWidth()-56.0f)*std::log(juce::jlimit(20.0f,20000.0f,f)/20.0f)/std::log(1000.0f);
 }
 float NocturneEQAudioProcessorEditor::xToFrequency(float x)const{
-    return 20.0f*std::pow(1000.0f,juce::jlimit(0.0f,1.0f,(x-24.0f)/(float)juce::jmax(1,graph.getWidth()-58)));
+    return 20.0f*std::pow(1000.0f,juce::jlimit(0.0f,1.0f,(x-28.0f)/(float)juce::jmax(1,graph.getWidth()-56)));
 }
 void NocturneEQAudioProcessorEditor::selectBand(int b){
     selected=juce::jlimit(0,NocturneEQAudioProcessor::bandCount-1,b);bandPicker.setSelectedId(selected+1,juce::dontSendNotification);
@@ -199,9 +199,11 @@ void NocturneEQAudioProcessorEditor::Graph::mouseWheelMove(const juce::MouseEven
 }
 void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     const auto bounds=getLocalBounds().toFloat();
-    const float w=bounds.getWidth(), h=bounds.getHeight(), plotW=juce::jmax(1.0f,w-58.0f);
+    const float w=bounds.getWidth(), h=bounds.getHeight(), plotW=juce::jmax(1.0f,w-56.0f);
     g.setColour(juce::Colour(0xff08050d).withAlpha(0.23f));g.fillRoundedRectangle(bounds.reduced(2.0f),7.0f);
     g.setColour(juce::Colour(0xffc49be0).withAlpha(0.30f));g.drawRoundedRectangle(bounds.reduced(2.0f),7.0f,1.0f);
+    // Reserve separate outer gutters for the input and output meters.
+    g.addTransform(juce::AffineTransform::translation(28.0f, 0.0f));
     // Subtle edge vignette and a central reference glow give the analyzer depth without obscuring data.
     juce::ColourGradient aura(juce::Colour(0xff8d54b8).withAlpha(0.075f),plotW*0.48f,h*0.48f,
                               juce::Colour(0xff08090f).withAlpha(0.0f),plotW*0.48f,0.0f,true);
@@ -322,6 +324,8 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
             g.setColour(juce::Colour(0xfffff2ff));g.drawFittedText(readout,tag.toNearestInt().reduced(4,1),juce::Justification::centred,1);
         }
     }
+    // Return to the full component coordinates for the dedicated meter gutters.
+    g.addTransform(juce::AffineTransform::translation(-28.0f, 0.0f));
     // Left-side stereo meter pair mirrors the existing right-side pair.
     const float meterTop=18.0f,meterHeight=juce::jmax(40.0f,h-52.0f);
     const float inDb=juce::Decibels::gainToDecibels(owner.processor.getInputPeak(),-60.0f);
@@ -332,9 +336,7 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(2.0f,meterTop,meterW,meterHeight,3.0f);g.fillRoundedRectangle(11.0f,meterTop,meterW,meterHeight,3.0f);
     g.setColour(juce::Colour(0xffa875d7));g.fillRoundedRectangle(2.0f,meterTop+meterHeight-inHeight,meterW,inHeight,2.5f);g.fillRoundedRectangle(11.0f,meterTop+meterHeight-inHeight,meterW,inHeight,2.5f);
     g.setFont(8.0f);g.setColour(juce::Colour(0xffbca9ca));g.drawText("IN",0.0f,meterTop+meterHeight+5.0f,20.0f,10.0f,juce::Justification::centred);
-    juce::Graphics::ScopedSaveState plotState(g);
-    g.addTransform(juce::AffineTransform::translation(24.0f,0.0f));
-    const float meterX=plotW+9.0f;
+    const float meterX=w-18.0f;
     g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(meterX,meterTop,meterW,meterHeight,3.0f);g.fillRoundedRectangle(meterX+9.0f,meterTop,meterW,meterHeight,3.0f);
     g.setColour(juce::Colour(0xffb5d98b));g.fillRoundedRectangle(meterX,meterTop+meterHeight-outHeight,meterW,outHeight,2.5f);g.fillRoundedRectangle(meterX+9.0f,meterTop+meterHeight-outHeight,meterW,outHeight,2.5f);
     g.setFont(8.0f);g.setColour(juce::Colour(0xffbca9ca));g.drawText("OUT",meterX-2.0f,meterTop+meterHeight+5.0f,24.0f,10.0f,juce::Justification::centred);
@@ -347,8 +349,8 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
 }
 void NocturneEQAudioProcessorEditor::resized(){
     auto area=getLocalBounds().reduced(18);
-    logo.setBounds(juce::Rectangle<int>(getWidth()/2-330,4,660,94));
-    area.removeFromTop(100);
+    logo.setBounds(juce::Rectangle<int>(getWidth()/2-330,4,660,90));
+    area.removeFromTop(82);
 
     auto actionRow=area.removeFromTop(30);
     auto actionGroup=actionRow.withSizeKeepingCentre(430,30);
@@ -368,8 +370,8 @@ void NocturneEQAudioProcessorEditor::resized(){
     captureReferenceButton.setBounds(tools.removeFromLeft(126).reduced(3,2));
     matchButton.setBounds(tools.removeFromLeft(106).reduced(3,2));
 
-    graph.setBounds(juce::Rectangle<int>(getWidth()/2-410,174,820,258));
-    auto selectors=juce::Rectangle<int>(getWidth()/2-364,440,728,34);
+    graph.setBounds(juce::Rectangle<int>(getWidth()/2-410,176,820,258));
+    auto selectors=juce::Rectangle<int>(getWidth()/2-364,442,728,34);
     bandLabel.setBounds(selectors.removeFromLeft(66).reduced(2,2));
     bandPicker.setBounds(selectors.removeFromLeft(74).reduced(2,2));
     active.setBounds(selectors.removeFromLeft(72).reduced(2,2));
@@ -379,7 +381,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     dynamicBand.setBounds(selectors.removeFromLeft(82).reduced(2,2));
     midiLearn.setBounds(selectors.removeFromLeft(100).reduced(2,2));
 
-    auto dialRow=juce::Rectangle<int>(getWidth()/2-280,492,560,126);
+    auto dialRow=juce::Rectangle<int>(getWidth()/2-280,494,560,126);
     const int dialWidth=140;
     auto dial=[&](juce::Label& label,juce::Slider& slider,const juce::String& caption){
         auto cell=dialRow.removeFromLeft(dialWidth);
@@ -391,7 +393,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     dial(fLabel,freq,"FREQUENCY");dial(gLabel,gain,"GAIN");dial(qLabel,q,"Q / WIDTH");dial(outLabel,output,"OUTPUT");
 
     // Dynamic sliders are raised and pulled inward from the extreme corner.
-    auto dyn=juce::Rectangle<int>(getWidth()/2-390,622,780,54);
+    auto dyn=juce::Rectangle<int>(getWidth()/2-390,624,780,54);
     const int dynCellW=195, dynCellH=54;
     dynThreshold.setBounds(dyn.removeFromLeft(dynCellW).reduced(4,4));
     dynRange.setBounds(dyn.removeFromLeft(dynCellW).reduced(4,4));

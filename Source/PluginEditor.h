@@ -22,7 +22,7 @@ public:
         g.setColour(c);g.setFont(juce::Font(juce::FontOptions(9.5f,juce::Font::bold)));
         g.drawFittedText(button.getButtonText(),button.getLocalBounds().reduced(5,1),juce::Justification::centred,1);
     }
-    void drawComboBox(juce::Graphics& g,int w,int h,bool,bool,int,int,int,int,juce::ComboBox&) override {
+    void drawComboBox(juce::Graphics& g,int w,int h,bool,int,int,int,int,juce::ComboBox&) override {
         auto r=juce::Rectangle<float>(0.5f,0.5f,(float)w-1.0f,(float)h-1.0f);
         g.setColour(juce::Colour(0xff121018));g.fillRoundedRectangle(r,4.0f);
         g.setColour(juce::Colour(0xff4a3a55));g.drawRoundedRectangle(r,4.0f,0.8f);

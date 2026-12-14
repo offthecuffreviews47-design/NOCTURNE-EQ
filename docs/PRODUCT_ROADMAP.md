@@ -15,6 +15,7 @@ This document tracks the complete product vision while distinguishing shipped fu
 
 ### Spectrum and interface refresh
 - 4096-sample FFT with 75% overlap and 2048 published bins.
+- Selectable pre-EQ or post-EQ spectrum analysis; the selected source is a host-automatable, serialized parameter.
 - Attack/release smoothing and interpolated bin reads.
 - Smooth curve rendering and a separate spectrum fill path.
 - 60 Hz editor refresh.
@@ -32,6 +33,7 @@ This document tracks the complete product vision while distinguishing shipped fu
 ## Added in the multichannel workflow milestone
 
 - Per-band channel routing: follow global mode, all channels, left, right, or an individual channel 1–16.
+- Selectable 12, 24, 36 and 48 dB/octave Butterworth low-cut/high-cut cascades, with matching response-curve calculation.
 - The processor accepts mono, stereo, and 16-channel discrete input/output layouts when exposed by the host.
 - Per-band routing is stored as host-automatable parameters and included in normal plug-in state/preset serialization.
 - Existing global Stereo, Mid, Side, Left and Right processing remains available.
@@ -41,7 +43,7 @@ This document tracks the complete product vision while distinguishing shipped fu
 
 - Dynamic EQ and spectral dynamics, with threshold/range/attack/release and external sidechain detection.
 - Linear Phase and Natural Phase processing.
-- Pre/post/external analyzer selection, EQ Sketch, EQ Match, Spectrum Grab and expanded filter slopes/topologies.
+- External analyzer/sidechain source selection, EQ Sketch, EQ Match and Spectrum Grab.
 - MIDI learn, full instance list and cross-process workflow, undo/redo.
 - Dolby Atmos speaker mapping, channel labels, object metadata and renderer integration.
 

@@ -14,6 +14,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
  : AudioProcessorEditor(&p), processor(p), graph(*this) {
     setSize(1040,720); setResizable(true,true); setResizeLimits(920,660,2200,1400);
     setLookAndFeel(&interfaceLookAndFeel);
+    interfaceLookAndFeel.setAssets(BinaryData::nocturne_button_svg, BinaryData::nocturne_button_svgSize, BinaryData::nocturne_dropdown_svg, BinaryData::nocturne_dropdown_svgSize);
     logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
     headerImage=juce::ImageFileFormat::loadFrom(BinaryData::nocturne_header_jpg,BinaryData::nocturne_header_jpgSize);
     backgroundImage=juce::ImageFileFormat::loadFrom(BinaryData::a_dark_gothic_futuristic_fantasy_sci_fi_backgrou_png,BinaryData::a_dark_gothic_futuristic_fantasy_sci_fi_backgrou_pngSize);

@@ -5,56 +5,46 @@
 
 class NocturneInterfaceLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
-    void drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour&,
-                              bool highlighted, bool down) override {
+    void setAssets(const char* buttonData, int buttonSize, const char* dropdownData, int dropdownSize) {
+        if (auto xml = juce::XmlDocument::parse(juce::String::fromUTF8(buttonData, buttonSize))) buttonAsset = juce::Drawable::createFromSVG(*xml);
+        if (auto xml = juce::XmlDocument::parse(juce::String::fromUTF8(dropdownData, dropdownSize))) dropdownAsset = juce::Drawable::createFromSVG(*xml);
+    }
+    void drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour&, bool highlighted, bool down) override {
         auto r=button.getLocalBounds().toFloat().reduced(1.0f);
-        const bool toggled=button.getToggleState();
-        juce::ColourGradient face(toggled?juce::Colour(0xff493052):juce::Colour(0xff29232d),0.0f,r.getY(),
-                                  toggled?juce::Colour(0xff130e19):juce::Colour(0xff09080d),0.0f,r.getBottom(),false);
-        if(down)face=juce::ColourGradient(juce::Colour(0xff71478a),0.0f,r.getY(),juce::Colour(0xff25172f),0.0f,r.getBottom(),false);
-        else if(highlighted)face=juce::ColourGradient(juce::Colour(0xff403448),0.0f,r.getY(),juce::Colour(0xff17121d),0.0f,r.getBottom(),false);
-        g.setGradientFill(face);g.fillRoundedRectangle(r,4.0f);
-        g.setColour(toggled?juce::Colour(0xffd3a1ff):juce::Colour(0xff75657f));g.drawRoundedRectangle(r,4.0f,toggled?1.25f:0.8f);
-        g.setColour(juce::Colour(0xffe2c4ff).withAlpha(toggled?0.28f:0.12f));g.drawHorizontalLine((int)r.getY()+1,r.getX()+5.0f,r.getRight()-5.0f);
+        if(buttonAsset) buttonAsset->drawWithin(g,r,juce::RectanglePlacement::stretchToFit,1.0f); else {g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(r,7.0f);}
+        if(down||highlighted||button.getToggleState()){g.setColour(juce::Colour(0xffd8b4ff).withAlpha(down?0.20f:0.10f));g.fillRoundedRectangle(r.reduced(4.0f),5.0f);}
     }
     void drawButtonText(juce::Graphics& g, juce::TextButton& button, bool, bool) override {
-        auto c=button.getToggleState()?juce::Colour(0xfffff4ff):juce::Colour(0xffd7cbdc);
-        g.setColour(c);g.setFont(juce::Font(juce::FontOptions(10.0f,juce::Font::bold)));
-        g.drawFittedText(button.getButtonText(),button.getLocalBounds().reduced(5,1),juce::Justification::centred,1);
+        g.setColour(button.getToggleState()?juce::Colour(0xffffedff):juce::Colour(0xffeee4f4));g.setFont(juce::Font(juce::FontOptions(10.5f,juce::Font::bold)));
+        g.drawFittedText(button.getButtonText(),button.getLocalBounds().reduced(8,2),juce::Justification::centred,1);
+    }
+    void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button, bool highlighted, bool down) override {
+        auto r=button.getLocalBounds().toFloat().reduced(1.0f);
+        if(buttonAsset) buttonAsset->drawWithin(g,r,juce::RectanglePlacement::stretchToFit,1.0f); else {g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(r,7.0f);}
+        if(button.getToggleState()||down||highlighted){g.setColour(juce::Colour(0xffc28cff).withAlpha(button.getToggleState()?0.18f:0.08f));g.fillRoundedRectangle(r.reduced(4.0f),5.0f);}
+        g.setColour(button.getToggleState()?juce::Colour(0xffffeaff):juce::Colour(0xffd8cddd));g.setFont(juce::Font(juce::FontOptions(10.0f,juce::Font::bold)));
+        g.drawFittedText(button.getButtonText(),button.getLocalBounds().reduced(8,2),juce::Justification::centred,1);
     }
     void drawComboBox(juce::Graphics& g,int w,int h,bool,int,int,int,int,juce::ComboBox&) override {
-        auto r=juce::Rectangle<float>(0.5f,0.5f,(float)w-1.0f,(float)h-1.0f);
-        juce::ColourGradient face(juce::Colour(0xff28222d),0.0f,0.0f,juce::Colour(0xff0b090f),0.0f,(float)h,false);
-        g.setGradientFill(face);g.fillRoundedRectangle(r,4.0f);
-        g.setColour(juce::Colour(0xff9b82a8));g.drawRoundedRectangle(r,4.0f,0.9f);
-        g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.38f));g.drawHorizontalLine(2,5.0f,(float)w-20.0f);
-        juce::Path arrow;const float x=w-13.0f,y=h*0.5f;
-        arrow.startNewSubPath(x-3.0f,y-1.5f);arrow.lineTo(x,y+2.0f);arrow.lineTo(x+3.0f,y-1.5f);
-        g.setColour(juce::Colour(0xffd2a8f4));g.strokePath(arrow,juce::PathStrokeType(1.35f));
+        auto r=juce::Rectangle<float>(0.0f,0.0f,(float)w,(float)h);
+        if(dropdownAsset) dropdownAsset->drawWithin(g,r,juce::RectanglePlacement::stretchToFit,1.0f); else {g.setColour(juce::Colour(0xff17131f));g.fillRoundedRectangle(r.reduced(1.0f),6.0f);}
     }
-    void drawPopupMenuBackground(juce::Graphics& g,int width,int height) override {
-        juce::ColourGradient face(juce::Colour(0xff211a28),0.0f,0.0f,juce::Colour(0xff09070d),0.0f,(float)height,false);
-        g.setGradientFill(face);g.fillAll();
-        g.setColour(juce::Colour(0xff8f70a2));g.drawRect(0,0,width,height,1);
-    }
+    void drawPopupMenuBackground(juce::Graphics& g,int width,int height) override {g.setColour(juce::Colour(0xff100c16));g.fillAll();g.setColour(juce::Colour(0xff9866bb));g.drawRect(0,0,width,height,1);}
     void drawPopupMenuItem(juce::Graphics& g,const juce::Rectangle<int>& area,bool separator,bool active,bool highlighted,bool ticked,bool hasSubMenu,const juce::String& itemText,const juce::String&,const juce::Drawable*,const juce::Colour*) override {
         if(separator){g.setColour(juce::Colour(0xff594763));g.drawHorizontalLine(area.getCentreY(),(float)area.getX()+8.0f,(float)area.getRight()-8.0f);return;}
         if(highlighted&&active){g.setColour(juce::Colour(0xff56366c).withAlpha(0.78f));g.fillRect(area.reduced(2,1));}
-        g.setColour(ticked?juce::Colour(0xffe5c8ff):juce::Colour(0xffd1c7d7));
-        g.setFont(juce::Font(juce::FontOptions(13.0f,active?juce::Font::plain:juce::Font::italic)));
+        g.setColour(ticked?juce::Colour(0xffffe6ff):juce::Colour(0xffd1c7d7));g.setFont(juce::Font(juce::FontOptions(12.0f,active?juce::Font::plain:juce::Font::italic)));
         g.drawFittedText(itemText,area.reduced(14,0),juce::Justification::centredLeft,1);
         if(ticked){g.setColour(juce::Colour(0xffd5a6ff));g.fillEllipse((float)area.getX()+5.0f,(float)area.getCentreY()-2.5f,5.0f,5.0f);}
-        if(hasSubMenu){g.setColour(juce::Colour(0xffc99af8));g.drawText("›",juce::Rectangle<int>(area.getRight()-16,area.getY(),16,area.getHeight()),juce::Justification::centred);}
+        if(hasSubMenu){g.setColour(juce::Colour(0xffc99af8));g.drawText(">",juce::Rectangle<int>(area.getRight()-16,area.getY(),16,area.getHeight()),juce::Justification::centred);}
     }
-    void drawLinearSlider(juce::Graphics& g,int x,int y,int w,int h,float pos,float,float,
-                          juce::Slider::SliderStyle,juce::Slider&) override {
-        const float cy=y+h*0.5f;
-        g.setColour(juce::Colour(0xff292431));g.fillRoundedRectangle((float)x,cy-2.0f,(float)w,4.0f,2.0f);
-        g.setColour(juce::Colour(0xffa76cdb));g.fillRoundedRectangle((float)x,cy-2.0f,juce::jmax(0.0f,pos-(float)x),4.0f,2.0f);
-        g.setColour(juce::Colour(0xfff0ddff));g.fillEllipse(pos-4.0f,cy-4.0f,8.0f,8.0f);
+    void drawLinearSlider(juce::Graphics& g,int x,int y,int w,int h,float pos,float,float,juce::Slider::SliderStyle,juce::Slider&) override {
+        const float cy=y+h*0.5f;g.setColour(juce::Colour(0xff292431));g.fillRoundedRectangle((float)x,cy-2.0f,(float)w,4.0f,2.0f);
+        g.setColour(juce::Colour(0xffa76cdb));g.fillRoundedRectangle((float)x,cy-2.0f,juce::jmax(0.0f,pos-(float)x),4.0f,2.0f);g.setColour(juce::Colour(0xffffeaff));g.fillEllipse(pos-4.0f,cy-4.0f,8.0f,8.0f);
     }
+private:
+    std::unique_ptr<juce::Drawable> buttonAsset, dropdownAsset;
 };
-
 class NocturneKnobLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
     void setImages(juce::Image on, juce::Image off) { knobOn = std::move(on); knobOff = std::move(off); }

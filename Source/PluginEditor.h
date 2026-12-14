@@ -44,7 +44,7 @@ public:
         g.setFont(juce::Font(juce::FontOptions(13.0f,active?juce::Font::plain:juce::Font::italic)));
         g.drawFittedText(itemText,area.reduced(14,0),juce::Justification::centredLeft,1);
         if(ticked){g.setColour(juce::Colour(0xffd5a6ff));g.fillEllipse((float)area.getX()+5.0f,(float)area.getCentreY()-2.5f,5.0f,5.0f);}
-        if(hasSubMenu){g.setColour(juce::Colour(0xffc99af8));g.drawText("›",area.removeFromRight(16),juce::Justification::centred);}
+        if(hasSubMenu){g.setColour(juce::Colour(0xffc99af8));g.drawText("›",juce::Rectangle<int>(area.getRight()-16,area.getY(),16,area.getHeight()),juce::Justification::centred);}
     }
     void drawLinearSlider(juce::Graphics& g,int x,int y,int w,int h,float pos,float,float,
                           juce::Slider::SliderStyle,juce::Slider&) override {

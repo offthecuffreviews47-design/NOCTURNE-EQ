@@ -308,64 +308,81 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     g.drawText("OUT",meterX+9.0f,meterTop+meterHeight+5.0f,14.0f,10.0f,juce::Justification::centred);
 }
 void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
-    g.fillAll(juce::Colour(0xff09080e));
-    auto r=getLocalBounds().toFloat().reduced(8.0f);
-    g.setColour(juce::Colour(0xff111018));g.fillRoundedRectangle(r,9.0f);
-    g.setColour(juce::Colour(0xff3c3048));g.drawRoundedRectangle(r,9.0f,1.0f);
-    g.setColour(juce::Colour(0xff27232f));g.drawHorizontalLine(54,16.0f,(float)getWidth()-16.0f);
-    g.drawHorizontalLine(getHeight()-49,16.0f,(float)getWidth()-16.0f);
+    g.fillAll(juce::Colour(0xff07060b));
+    auto frame=getLocalBounds().toFloat().reduced(7.0f);
+    g.setColour(juce::Colour(0xff100d16));g.fillRoundedRectangle(frame,10.0f);
+    g.setColour(juce::Colour(0xff40304f));g.drawRoundedRectangle(frame,10.0f,1.0f);
+    // Quiet violet edge-lighting keeps the interface branded without competing with the analyzer.
+    g.setColour(juce::Colour(0xff8c58b8).withAlpha(0.24f));
+    g.drawHorizontalLine(49,16.0f,(float)getWidth()-16.0f);
+    auto dock=juce::Rectangle<float>(15.0f,(float)getHeight()-190.0f,(float)getWidth()-30.0f,146.0f);
+    g.setColour(juce::Colour(0xff15111c));g.fillRoundedRectangle(dock,7.0f);
+    g.setColour(juce::Colour(0xff49365b));g.drawRoundedRectangle(dock,7.0f,1.0f);
+    g.setColour(juce::Colour(0xff33263f));g.drawHorizontalLine((int)dock.getY()+34,dock.getX()+8.0f,dock.getRight()-8.0f);
     g.setColour(juce::Colour(0xff766b80));g.setFont(9.0f);
-    g.drawText("NOCTURNE FX  •  PARAMETRIC EQUALIZER",18,getHeight()-22,300,12,juce::Justification::left);
+    g.drawText("NOCTURNE FX  /  PARAMETRIC EQUALIZER",(int)dock.getX()+8,(int)dock.getBottom()-15,300,10,juce::Justification::left);
 }
 void NocturneEQAudioProcessorEditor::resized(){
-    auto area=getLocalBounds().reduced(18);
-    auto header=area.removeFromTop(42);
-    logo.setBounds(header.removeFromLeft(176).withSizeKeepingCentre(166,38));
+    auto area=getLocalBounds().reduced(15);
+    auto header=area.removeFromTop(38);
+    logo.setBounds(header.removeFromLeft(176).withSizeKeepingCentre(166,36));
     auto topRight=header.removeFromRight(500);
-    redoButton.setBounds(topRight.removeFromRight(58).reduced(2,5));undoButton.setBounds(topRight.removeFromRight(58).reduced(2,5));
-    abButton.setBounds(topRight.removeFromRight(76).reduced(2,5));
-    bypass.setBounds(topRight.removeFromRight(88).reduced(2,5));
-    addButton.setBounds(topRight.removeFromRight(82).reduced(2,5));
-    area.removeFromTop(7);
-    auto footerArea=area.removeFromBottom(68);
-    auto footerTop=footerArea.removeFromTop(34);
-    analyzer.setBounds(footerTop.removeFromLeft(104).reduced(2,3));
-    freezeSpectrum.setBounds(footerTop.removeFromLeft(88).reduced(2,3));
-    mixView.setBounds(footerTop.removeFromLeft(100).reduced(2,3));
-    sketch.setBounds(footerTop.removeFromLeft(96).reduced(2,3));
-    grabButton.setBounds(footerTop.removeFromLeft(112).reduced(2,3));
-    captureReferenceButton.setBounds(footerTop.removeFromLeft(104).reduced(2,3));
-    matchButton.setBounds(footerTop.removeFromLeft(84).reduced(2,3));
-    auto footerBottom=footerArea;
-    footer.setBounds(footerBottom.removeFromLeft(205).reduced(4,4));
-    auto modeArea=footerBottom.removeFromRight(132);channelMode.setBounds(modeArea.reduced(2,3));
-    auto sourceArea=footerBottom.removeFromRight(112);analyzerSource.setBounds(sourceArea.reduced(2,3));
-    auto smoothingArea=footerBottom.removeFromRight(82);analyzerSmoothing.setBounds(smoothingArea.reduced(2,3));
-    auto phaseArea=footerBottom.removeFromRight(126);phaseMode.setBounds(phaseArea.reduced(2,3));
-    deleteButton.setBounds(footerBottom.removeFromRight(82).reduced(2,3));
-    resetButton.setBounds(footerBottom.removeFromRight(82).reduced(2,3));
-    auto controls=area.removeFromBottom(278); // Room for band routing and filter slope controls.
-    bandLabel.setBounds(controls.removeFromTop(18));
-    auto row=controls;
-    auto left=row.removeFromLeft(112);
-    bandPicker.setBounds(left.removeFromTop(27).reduced(1));
-    active.setBounds(left.removeFromTop(27).reduced(1));
-    type.setBounds(left.removeFromTop(29).reduced(1));
-    bandChannel.setBounds(left.removeFromTop(25).reduced(1));
-    slope.setBounds(left.removeFromTop(25).reduced(1));
-    dynamicBand.setBounds(left.removeFromTop(24).reduced(1));midiLearn.setBounds(left.removeFromTop(24).reduced(1));
-    dynThreshold.setBounds(left.removeFromTop(22).reduced(1));dynRange.setBounds(left.removeFromTop(22).reduced(1));dynAttack.setBounds(left.removeFromTop(22).reduced(1));dynRelease.setBounds(left.removeFromTop(22).reduced(1));
+    redoButton.setBounds(topRight.removeFromRight(58).reduced(2,4));
+    undoButton.setBounds(topRight.removeFromRight(58).reduced(2,4));
+    abButton.setBounds(topRight.removeFromRight(76).reduced(2,4));
+    bypass.setBounds(topRight.removeFromRight(88).reduced(2,4));
+    addButton.setBounds(topRight.removeFromRight(82).reduced(2,4));
+
+    area.removeFromTop(4);
+    auto tools=area.removeFromTop(32);
+    analyzer.setBounds(tools.removeFromLeft(94).reduced(2,2));
+    freezeSpectrum.setBounds(tools.removeFromLeft(82).reduced(2,2));
+    mixView.setBounds(tools.removeFromLeft(92).reduced(2,2));
+    sketch.setBounds(tools.removeFromLeft(94).reduced(2,2));
+    grabButton.setBounds(tools.removeFromLeft(112).reduced(2,2));
+    captureReferenceButton.setBounds(tools.removeFromLeft(108).reduced(2,2));
+    matchButton.setBounds(tools.removeFromLeft(82).reduced(2,2));
+
+    area.removeFromTop(4);
+    auto footerArea=area.removeFromBottom(32);
+    footer.setBounds(footerArea.removeFromLeft(150).reduced(3,3));
+    resetButton.setBounds(footerArea.removeFromRight(72).reduced(2,2));
+    deleteButton.setBounds(footerArea.removeFromRight(76).reduced(2,2));
+    phaseMode.setBounds(footerArea.removeFromRight(112).reduced(2,2));
+    analyzerSmoothing.setBounds(footerArea.removeFromRight(76).reduced(2,2));
+    analyzerSource.setBounds(footerArea.removeFromRight(100).reduced(2,2));
+    channelMode.setBounds(footerArea.removeFromRight(112).reduced(2,2));
+
+    area.removeFromBottom(5);
+    auto dock=area.removeFromBottom(146);
+    auto top=dock.removeFromTop(34);
+    bandLabel.setBounds(top.removeFromLeft(66).reduced(3,3));
+    bandPicker.setBounds(top.removeFromLeft(76).reduced(2,3));
+    active.setBounds(top.removeFromLeft(78).reduced(2,3));
+    type.setBounds(top.removeFromLeft(104).reduced(2,3));
+    slope.setBounds(top.removeFromLeft(94).reduced(2,3));
+    bandChannel.setBounds(top.removeFromLeft(148).reduced(2,3));
+    dynamicBand.setBounds(top.removeFromLeft(86).reduced(2,3));
+    midiLearn.setBounds(top.removeFromLeft(88).reduced(2,3));
+    deleteButton.setBounds(top.removeFromLeft(1)); // Removal remains in the utility strip.
+
+    auto controls=dock;
     auto dial=[&](juce::Label& label,juce::Slider& slider,int width){
-        auto cell=row.removeFromLeft(width);
-        label.setBounds(cell.removeFromTop(15));
-        slider.setBounds(cell.reduced(1,0));
+        auto cell=controls.removeFromLeft(width);
+        label.setBounds(cell.removeFromTop(15).reduced(4,0));
+        slider.setBounds(cell.reduced(2,0));
     };
-    dial(fLabel,freq,160);
-    dial(gLabel,gain,150);
-    dial(qLabel,q,150);
-    auto outputCell=row.removeFromRight(150);
-    outLabel.setBounds(outputCell.removeFromTop(15));
-    output.setBounds(outputCell.reduced(1,0));
+    dial(fLabel,freq,126);
+    dial(gLabel,gain,126);
+    dial(qLabel,q,126);
+    dial(outLabel,output,126);
+    // Dynamic controls stay available in a compact four-column strip beside the main knobs.
+    auto dyn=controls.reduced(8,7);
+    const int dynWidth=juce::jmax(64,dyn.getWidth()/4);
+    dynThreshold.setBounds(dyn.removeFromLeft(dynWidth).reduced(2,13));
+    dynRange.setBounds(dyn.removeFromLeft(dynWidth).reduced(2,13));
+    dynAttack.setBounds(dyn.removeFromLeft(dynWidth).reduced(2,13));
+    dynRelease.setBounds(dyn.reduced(2,13));
     graph.setBounds(area.reduced(0,1));
 }
 void NocturneEQAudioProcessorEditor::undoEdit(){if(undoStates.empty())return;redoStates.push_back(processor.parameters.copyState());auto state=undoStates.back();undoStates.pop_back();processor.parameters.replaceState(state);lastStateXml=processor.parameters.copyState().toXmlString();graph.repaint();}

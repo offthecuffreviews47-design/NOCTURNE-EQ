@@ -9,34 +9,6 @@ const juce::Colour violet{0xffb77bfa}, violetBright{0xffd7b5ff}, text{0xfff0eaf5
 juce::String key(int b,const juce::String& s){ return "band"+juce::String(b+1)+"_"+s; }
 juce::Colour bandColour(int i){ return juce::Colour::fromHSV(std::fmod(0.73f+i*0.071f,1.0f),0.52f,0.98f,1.0f); }
 
-void drawNocturneVine(juce::Graphics& g, float x, float y, float scale, bool mirror) {
-    juce::Graphics::ScopedSaveState state(g);
-    g.addTransform(juce::AffineTransform::translation(x,y).scaled(mirror?-scale:scale,scale));
-    juce::Path stem;
-    stem.startNewSubPath(0.0f,52.0f);
-    stem.cubicTo(18.0f,38.0f,5.0f,20.0f,28.0f,3.0f);
-    stem.cubicTo(39.0f,-5.0f,46.0f,7.0f,37.0f,15.0f);
-    stem.cubicTo(26.0f,25.0f,49.0f,30.0f,58.0f,13.0f);
-    stem.cubicTo(67.0f,-1.0f,79.0f,8.0f,70.0f,19.0f);
-    stem.cubicTo(60.0f,32.0f,78.0f,39.0f,91.0f,25.0f);
-    g.setColour(juce::Colour(0xff8e55bd).withAlpha(0.18f));
-    g.strokePath(stem,juce::PathStrokeType(5.0f,juce::PathStrokeType::curved,juce::PathStrokeType::rounded));
-    g.setColour(juce::Colour(0xffc49aeb).withAlpha(0.86f));
-    g.strokePath(stem,juce::PathStrokeType(1.45f,juce::PathStrokeType::curved,juce::PathStrokeType::rounded));
-    const auto thorn=[&](float ax,float ay,float bx,float by,float cx,float cy){
-        juce::Path p;p.startNewSubPath(ax,ay);p.quadraticTo(bx,by,cx,cy);
-        g.setColour(juce::Colour(0xffd8b8f4).withAlpha(0.9f));
-        g.strokePath(p,juce::PathStrokeType(1.0f));
-    };
-    thorn(13,42,2,39,-2,31);thorn(25,26,15,19,14,11);
-    thorn(43,20,51,14,51,6);thorn(63,30,71,29,77,22);
-    thorn(76,35,87,39,94,34);
-    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.9f));
-    for(auto pt:{juce::Point<float>(28,3),{58,13},{91,25}}){
-        g.fillEllipse(pt.x-1.2f,pt.y-1.2f,2.4f,2.4f);
-    }
-}
-}
 NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioProcessor& p)
  : AudioProcessorEditor(&p), processor(p), graph(*this) {
     setSize(1280,820); setResizable(true,true); setResizeLimits(1040,700,2200,1400);
@@ -362,24 +334,29 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     g.drawText("OUT",meterX+9.0f,meterTop+meterHeight+5.0f,14.0f,10.0f,juce::Justification::centred);
 }
 void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
-    g.fillAll(juce::Colour(0xff050509));
-    auto frame=getLocalBounds().toFloat().reduced(6.0f);
-    juce::ColourGradient shell(juce::Colour(0xff1a1420),0.0f,0.0f,juce::Colour(0xff09080e),0.0f,(float)getHeight(),false);
-    g.setGradientFill(shell);g.fillRoundedRectangle(frame,12.0f);
-    g.setColour(juce::Colour(0xff59416b));g.drawRoundedRectangle(frame,12.0f,1.0f);
-    // Generated fractured-stone header artwork sits behind the real, scalable JUCE wordmark and controls.
-    if(headerImage.isValid()) {
-        g.drawImage(headerImage,6,6,getWidth()-12,116,0,0,headerImage.getWidth(),headerImage.getHeight());
-        g.setColour(juce::Colour(0xff05040a).withAlpha(0.22f));
-        g.fillRect(6,6,getWidth()-12,116);
+    g.fillAll(juce::Colour(0xff050408));
+    auto frame=getLocalBounds().toFloat().reduced(5.0f);
+    juce::ColourGradient shell(juce::Colour(0xff211c27),0.0f,0.0f,juce::Colour(0xff07060b),0.0f,(float)getHeight(),false);
+    g.setGradientFill(shell);g.fillRoundedRectangle(frame,8.0f);
+    g.setColour(juce::Colour(0xff8a7198));g.drawRoundedRectangle(frame,8.0f,1.2f);
+    g.setColour(juce::Colour(0xff281d32));g.drawRoundedRectangle(frame.reduced(3.0f),7.0f,0.8f);
+    // Gothic stone header plate; all lettering and controls remain live JUCE components.
+    if(headerImage.isValid()) g.drawImage(headerImage,6,6,getWidth()-12,116,0,0,headerImage.getWidth(),headerImage.getHeight());
+    g.setColour(juce::Colour(0xff05040a).withAlpha(0.25f));g.fillRect(6,6,getWidth()-12,116);
+    // Forged silver/violet rails and corner ornaments echo the mockup without cluttering the graph.
+    g.setColour(juce::Colour(0xff9a70b8).withAlpha(0.75f));g.drawHorizontalLine(122,22.0f,(float)getWidth()-22.0f);
+    g.setColour(juce::Colour(0xff33243f));g.drawHorizontalLine(124,22.0f,(float)getWidth()-22.0f);
+    for(int side=0;side<2;++side){
+        const float x=side==0?12.0f:(float)getWidth()-12.0f;
+        juce::Path thorn;thorn.startNewSubPath(x,132.0f);thorn.cubicTo(x+(side==0?12.0f:-12.0f),118.0f,x+(side==0?18.0f:-18.0f),143.0f,x+(side==0?30.0f:-30.0f),130.0f);
+        g.setColour(juce::Colour(0xffc39ae5).withAlpha(0.75f));g.strokePath(thorn,juce::PathStrokeType(1.2f));
     }
-    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.58f));g.drawHorizontalLine(122,18.0f,(float)getWidth()-18.0f);
-    g.setColour(juce::Colour(0xff33283c));g.drawHorizontalLine(124,18.0f,(float)getWidth()-18.0f);
     auto dock=juce::Rectangle<float>(16.0f,(float)getHeight()-208.0f,(float)getWidth()-32.0f,158.0f);
-    juce::ColourGradient metal(juce::Colour(0xff211a29),0.0f,dock.getY(),juce::Colour(0xff100e16),0.0f,dock.getBottom(),false);
-    g.setGradientFill(metal);g.fillRoundedRectangle(dock,9.0f);
-    g.setColour(juce::Colour(0xff705184));g.drawRoundedRectangle(dock,9.0f,1.0f);
-    g.setColour(juce::Colour(0xffa66bd8).withAlpha(0.7f));g.drawHorizontalLine((int)dock.getY()+37,dock.getX()+12.0f,dock.getRight()-12.0f);
+    juce::ColourGradient metal(juce::Colour(0xff24202a),0.0f,dock.getY(),juce::Colour(0xff09080e),0.0f,dock.getBottom(),false);
+    g.setGradientFill(metal);g.fillRoundedRectangle(dock,7.0f);
+    g.setColour(juce::Colour(0xff8b7199).withAlpha(0.88f));g.drawRoundedRectangle(dock,7.0f,1.15f);
+    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.52f));g.drawHorizontalLine((int)dock.getY()+38,dock.getX()+12.0f,dock.getRight()-12.0f);
+    g.setColour(juce::Colour(0xff3d3148).withAlpha(0.9f));g.drawHorizontalLine((int)dock.getBottom()-1,dock.getX()+12.0f,dock.getRight()-12.0f);
     g.setColour(juce::Colour(0xffc6b5d0));g.setFont(juce::Font(juce::FontOptions(8.5f,juce::Font::bold)));
     g.drawText("NOCTURNE  /  PRECISION EQUALIZER",(int)dock.getX()+14,(int)dock.getBottom()-15,320,10,juce::Justification::left);
     g.setColour(juce::Colour(0xff9c83ad).withAlpha(0.45f));g.drawVerticalLine((int)dock.getX()+560,dock.getY()+48,dock.getBottom()-25);

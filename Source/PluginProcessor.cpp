@@ -161,9 +161,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
     const int bandMode=b.channel?juce::roundToInt(b.channel->load(std::memory_order_relaxed)):0;
     const bool processBand=(bandMode==0?processThisChannel:(bandMode==1?true:(bandMode==2?ch==0:(bandMode==3?ch==1:ch==bandMode-4))));
     if(!processBand)continue;
-    auto& c=b.current;const auto& t=b.target;constexpr float smooth=0.0025f;
-    c.b0+=(t.b0-c.b0)*smooth;c.b1+=(t.b1-c.b1)*smooth;c.b2+=(t.b2-c.b2)*smooth;
-    c.a1+=(t.a1-c.a1)*smooth;c.a2+=(t.a2-c.a2)*smooth;
+    constexpr float smooth=0.0025f;
     for(int stage=0;stage<b.activeStages;++stage){ auto& sc=b.current[(size_t)stage];const auto& st=b.target[(size_t)stage];sc.b0+=(st.b0-sc.b0)*smooth;sc.b1+=(st.b1-sc.b1)*smooth;sc.b2+=(st.b2-sc.b2)*smooth;sc.a1+=(st.a1-sc.a1)*smooth;sc.a2+=(st.a2-sc.a2)*smooth;x=b.stageState[(size_t)ch][(size_t)stage].process(x,sc); }
    }
    d[i]=x*outGain;

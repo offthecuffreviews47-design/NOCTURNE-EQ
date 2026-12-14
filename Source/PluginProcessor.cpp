@@ -230,8 +230,8 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
   inPeak=juce::jmax(leftInputPeak,rightInputPeak);
   inputChannelPeak[0].store(juce::jmax(leftInputPeak,inputChannelPeak[0].load(std::memory_order_relaxed)*0.88f),std::memory_order_relaxed);
   inputChannelPeak[1].store(juce::jmax(rightInputPeak,inputChannelPeak[1].load(std::memory_order_relaxed)*0.88f),std::memory_order_relaxed);
-  if(analyzerMode==0)pushAnalyserSamples(left,right,n);
-  else if(analyzerMode==2&&sidechainChannels>0)pushAnalyserSamples(sidechainBuffer.getReadPointer(0),sidechainChannels>1?sidechainBuffer.getReadPointer(1):nullptr,n);
+  if(analyzerEnabled.load(std::memory_order_relaxed)&&analyzerMode==0)pushAnalyserSamples(left,right,n);
+  else if(analyzerEnabled.load(std::memory_order_relaxed)&&analyzerMode==2&&sidechainChannels>0)pushAnalyserSamples(sidechainBuffer.getReadPointer(0),sidechainChannels>1?sidechainBuffer.getReadPointer(1):nullptr,n);
  }
  // Convert to an orthonormal Mid/Side working pair before filtering.
  if(channels==2&&(mode==1||mode==2)){
@@ -277,7 +277,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  }
  for(int ch=0;ch<2;++ch)
   outputChannelPeak[(size_t)ch].store(juce::jmax(blockOutputPeaks[(size_t)ch],outputChannelPeak[(size_t)ch].load(std::memory_order_relaxed)*0.88f),std::memory_order_relaxed);
- if(analyzerMode==1&&channels>0){
+ if(analyzerEnabled.load(std::memory_order_relaxed)&&analyzerMode==1&&channels>0){
   const auto* postLeft=mainOutputBuffer.getReadPointer(0);
   const auto* postRight=channels>1?mainOutputBuffer.getReadPointer(1):nullptr;
   pushAnalyserSamples(postLeft,postRight,n);

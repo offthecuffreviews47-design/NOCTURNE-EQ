@@ -364,7 +364,6 @@ void NocturneEQAudioProcessorEditor::resized(){
     bandChannel.setBounds(top.removeFromLeft(148).reduced(2,3));
     dynamicBand.setBounds(top.removeFromLeft(86).reduced(2,3));
     midiLearn.setBounds(top.removeFromLeft(88).reduced(2,3));
-    deleteButton.setBounds(top.removeFromLeft(1)); // Removal remains in the utility strip.
 
     auto controls=dock;
     auto dial=[&](juce::Label& label,juce::Slider& slider,int width){

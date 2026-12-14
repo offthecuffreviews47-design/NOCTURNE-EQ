@@ -9,12 +9,6 @@ FetchContent_Declare(JUCE
 )
 FetchContent_MakeAvailable(JUCE)
 
-# The CircleCI host is Apple Silicon while the plugin target is Intel.
-# Keep JUCE's build-time VST3 helper native so it can execute on the host.
-if(TARGET juce_vst3_helper)
-    set_target_properties(juce_vst3_helper PROPERTIES OSX_ARCHITECTURES arm64)
-endif()
-
 juce_add_plugin(NOCTURNE_EQ
     COMPANY_NAME "NOCTURNE FX"
     BUNDLE_ID "com.offthecuffreviews.nocturneeq"
@@ -30,6 +24,12 @@ juce_add_plugin(NOCTURNE_EQ
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
+
+# JUCE creates this helper while configuring the plugin. Build the helper
+# for the native Apple Silicon CircleCI host; plugin targets remain x86_64.
+if(TARGET juce_vst3_helper)
+    set_target_properties(juce_vst3_helper PROPERTIES OSX_ARCHITECTURES arm64)
+endif()
 
 juce_add_binary_data(NOCTURNEBranding SOURCES Assets/logo2.png Assets/knob_on.png Assets/knob_off.png Assets/nocturne_header.jpg Assets/a_dark_gothic_futuristic_fantasy_sci_fi_backgrou.png Assets/nocturne_button.svg Assets/nocturne_dropdown.svg)
 

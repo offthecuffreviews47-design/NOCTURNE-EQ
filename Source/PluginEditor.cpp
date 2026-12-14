@@ -8,10 +8,39 @@ const juce::Colour bg{0xff08070c}, panel{0xff15111b}, panel2{0xff1d1725}, grid{0
 const juce::Colour violet{0xffb77bfa}, violetBright{0xffd7b5ff}, text{0xfff0eaf5}, muted{0xff94899e};
 juce::String key(int b,const juce::String& s){ return "band"+juce::String(b+1)+"_"+s; }
 juce::Colour bandColour(int i){ return juce::Colour::fromHSV(std::fmod(0.73f+i*0.071f,1.0f),0.52f,0.98f,1.0f); }
+
+void drawNocturneVine(juce::Graphics& g, float x, float y, float scale, bool mirror) {
+    juce::Graphics::ScopedSaveState state(g);
+    g.addTransform(juce::AffineTransform::translation(x,y).scaled(mirror?-scale:scale,scale));
+    juce::Path stem;
+    stem.startNewSubPath(0.0f,52.0f);
+    stem.cubicTo(18.0f,38.0f,5.0f,20.0f,28.0f,3.0f);
+    stem.cubicTo(39.0f,-5.0f,46.0f,7.0f,37.0f,15.0f);
+    stem.cubicTo(26.0f,25.0f,49.0f,30.0f,58.0f,13.0f);
+    stem.cubicTo(67.0f,-1.0f,79.0f,8.0f,70.0f,19.0f);
+    stem.cubicTo(60.0f,32.0f,78.0f,39.0f,91.0f,25.0f);
+    g.setColour(juce::Colour(0xff8e55bd).withAlpha(0.18f));
+    g.strokePath(stem,juce::PathStrokeType(5.0f,juce::PathStrokeType::curved,juce::PathStrokeType::rounded));
+    g.setColour(juce::Colour(0xffc49aeb).withAlpha(0.86f));
+    g.strokePath(stem,juce::PathStrokeType(1.45f,juce::PathStrokeType::curved,juce::PathStrokeType::rounded));
+    const auto thorn=[&](float ax,float ay,float bx,float by,float cx,float cy){
+        juce::Path p;p.startNewSubPath(ax,ay);p.quadraticTo(bx,by,cx,cy);
+        g.setColour(juce::Colour(0xffd8b8f4).withAlpha(0.9f));
+        g.strokePath(p,juce::PathStrokeType(1.0f));
+    };
+    thorn(13,42,2,39,-2,31);thorn(25,26,15,19,14,11);
+    thorn(43,20,51,14,51,6);thorn(63,30,71,29,77,22);
+    thorn(76,35,87,39,94,34);
+    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.9f));
+    for(auto pt:{juce::Point<float>(28,3),{58,13},{91,25}}){
+        g.fillEllipse(pt.x-1.2f,pt.y-1.2f,2.4f,2.4f);
+    }
+}
 }
 NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioProcessor& p)
  : AudioProcessorEditor(&p), processor(p), graph(*this) {
-    setSize(1280,820); setResizable(true,true); setResizeLimits(1040,700,2200,1400);\n    setLookAndFeel(&interfaceLookAndFeel);
+    setSize(1280,820); setResizable(true,true); setResizeLimits(1040,700,2200,1400);
+    setLookAndFeel(&interfaceLookAndFeel);
     logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
     auto knobOnImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_on_png, BinaryData::knob_on_pngSize);
     auto knobOffImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_off_png, BinaryData::knob_off_pngSize);
@@ -195,13 +224,19 @@ void NocturneEQAudioProcessorEditor::Graph::mouseWheelMove(const juce::MouseEven
 void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     const auto bounds=getLocalBounds().toFloat();
     const float w=bounds.getWidth(), h=bounds.getHeight(), plotW=juce::jmax(1.0f,w-34.0f);
-    g.setColour(juce::Colour(0xff08090e)); g.fillRect(bounds);
-    g.setColour(juce::Colour(0xff11121a)); g.fillRect(0.0f,0.0f,plotW,h);
+    juce::ColourGradient canvas(juce::Colour(0xff14101b),0.0f,0.0f,juce::Colour(0xff08090f),plotW,h,false);
+    g.setGradientFill(canvas);g.fillRect(bounds);
+    g.setColour(juce::Colour(0xff1d1725).withAlpha(0.55f));g.fillRect(0.0f,0.0f,plotW,h);
+    // Subtle edge vignette and a central reference glow give the analyzer depth without obscuring data.
+    juce::ColourGradient aura(juce::Colour(0xff8d54b8).withAlpha(0.075f),plotW*0.48f,h*0.48f,
+                              juce::Colour(0xff08090f).withAlpha(0.0f),plotW*0.48f,0.0f,true);
+    g.setGradientFill(aura);g.fillRect(0.0f,0.0f,plotW,h);
     const int dbs[]={-24,-18,-12,-6,0,6,12,18,24};
     for(int db:dbs){
         const float y=h*(0.5f-(float)db/48.0f);
-        g.setColour(db==0?juce::Colour(0xff66616e):juce::Colour(0xff292b35));
+        g.setColour(db==0?juce::Colour(0xffa77bc7).withAlpha(0.72f):juce::Colour(0xff39313f).withAlpha(db%12==0?0.78f:0.42f));
         g.drawHorizontalLine((int)y,0.0f,plotW);
+        if(db!=0){g.setColour(juce::Colour(0xff8e63b5).withAlpha(0.10f));g.drawHorizontalLine((int)y,0.0f,plotW);}
         if(db%12==0){g.setFont(9.0f);g.setColour(juce::Colour(0xff898694));g.drawText(juce::String(db),2,(int)y-8,24,14,juce::Justification::left);}
     }
     const float freqs[]={20,30,40,50,60,80,100,150,200,300,400,500,700,1000,1500,2000,3000,4000,6000,8000,10000,15000,20000};
@@ -215,7 +250,8 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     g.setFont(10.0f);g.setColour(juce::Colour(0xffa19cab));
     for(auto item:labels){
         const float x=plotW*std::log(item.first/20.0f)/std::log(1000.0f);
-        g.drawText(item.second,(int)x-18,(int)h-18,36,14,juce::Justification::centred);
+        g.drawText(item.second,(int)x-20,(int)h-20,40,14,juce::Justification::centred);
+        g.setColour(juce::Colour(0xffbd8bf0).withAlpha(0.55f));g.drawVerticalLine((int)x,h-7.0f,h-3.0f);
     }
     g.setFont(9.0f);g.setColour(juce::Colour(0xffaaa4b4));
     g.drawText(owner.spectrumFrozen?"FROZEN ANALYSIS":"NOCTURNE  /  LIVE SPECTRUM",(int)12,8,250,14,juce::Justification::left);
@@ -282,17 +318,34 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     }
     juce::Path responseFill=response;responseFill.lineTo(plotW,h*0.5f);responseFill.lineTo(0.0f,h*0.5f);responseFill.closeSubPath();
     g.setColour(juce::Colour(0xffb47be8).withAlpha(0.10f));g.fillPath(responseFill);
-    g.setColour(juce::Colour(0xffe0c5ff));g.strokePath(response,juce::PathStrokeType(2.0f));
+    g.setColour(juce::Colour(0xffb879ef).withAlpha(0.22f));g.strokePath(response,juce::PathStrokeType(7.0f));
+    g.setColour(juce::Colour(0xfff0dcff));g.strokePath(response,juce::PathStrokeType(2.25f));
+    g.setColour(juce::Colour(0xffd7a9ff).withAlpha(0.85f));g.strokePath(response,juce::PathStrokeType(0.75f));
     for(int b=0;b<NocturneEQAudioProcessor::bandCount;++b){
         if(owner.processor.parameters.getRawParameterValue(key(b,"enabled"))->load()<0.5f)continue;
         const float f=owner.processor.parameters.getRawParameterValue(key(b,"frequency"))->load();
         const float v=owner.processor.parameters.getRawParameterValue(key(b,"gain"))->load();
         const float x=plotW*std::log(f/20.0f)/std::log(1000.0f),y=h*(0.5f-v/48.0f);
         const auto colour=bandColour(b);
-        g.setColour(colour.withAlpha(b==owner.selected?0.20f:0.09f));g.fillEllipse(x-14,y-14,28,28);
-        g.setColour(b==owner.selected?juce::Colour(0xfff6edff):colour);g.fillEllipse(x-5.5f,y-5.5f,11,11);
-        g.setColour(juce::Colour(0xff09070e));g.drawEllipse(x-5.5f,y-5.5f,11,11,1.0f);
-        if(b==owner.selected){g.setColour(colour);g.drawEllipse(x-10,y-10,20,20,1.4f);}
+        if(b==owner.selected){
+            g.setColour(colour.withAlpha(0.11f));g.fillEllipse(x-24,y-24,48,48);
+            g.setColour(colour.withAlpha(0.25f));g.drawEllipse(x-19,y-19,38,38,1.0f);
+            g.setColour(colour.withAlpha(0.42f));g.drawEllipse(x-13,y-13,26,26,1.0f);
+        } else {g.setColour(colour.withAlpha(0.08f));g.fillEllipse(x-13,y-13,26,26);}
+        g.setColour(colour.withAlpha(0.32f));g.fillEllipse(x-7.5f,y-7.5f,15,15);
+        g.setColour(b==owner.selected?juce::Colour(0xfffff5ff):colour);g.fillEllipse(x-4.2f,y-4.2f,8.4f,8.4f);
+        g.setColour(juce::Colour(0xff09070e));g.drawEllipse(x-4.2f,y-4.2f,8.4f,8.4f,1.0f);
+        if(b==owner.selected){
+            g.setColour(colour);g.drawEllipse(x-11,y-11,22,22,1.5f);
+            const float hz=owner.processor.parameters.getRawParameterValue(key(b,"frequency"))->load();
+            const float db=owner.processor.parameters.getRawParameterValue(key(b,"gain"))->load();
+            const juce::String readout=juce::String("B")+juce::String(b+1)+"  /  "+juce::String(hz>=1000.0f?hz/1000.0f:hz, hz>=1000.0f?2:0)+(hz>=1000.0f?" kHz":" Hz")+"  /  "+juce::String(db,1)+" dB";
+            g.setFont(juce::Font(juce::FontOptions(9.0f,juce::Font::bold)));
+            auto tag=juce::Rectangle<float>(juce::jlimit(4.0f,plotW-150.0f,x-66.0f),juce::jlimit(5.0f,h-30.0f,y-35.0f),132.0f,19.0f);
+            g.setColour(juce::Colour(0xff100b17).withAlpha(0.94f));g.fillRoundedRectangle(tag,4.0f);
+            g.setColour(colour.withAlpha(0.9f));g.drawRoundedRectangle(tag,4.0f,0.9f);
+            g.setColour(juce::Colour(0xfffff2ff));g.drawFittedText(readout,tag.toNearestInt().reduced(4,1),juce::Justification::centred,1);
+        }
     }
     // Dedicated stereo peak meters at the right edge of the graph.
     const float meterX=plotW+9.0f,meterTop=18.0f,meterHeight=juce::jmax(40.0f,h-52.0f);
@@ -314,8 +367,11 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
     g.setGradientFill(shell);g.fillRoundedRectangle(frame,12.0f);
     g.setColour(juce::Colour(0xff59416b));g.drawRoundedRectangle(frame,12.0f,1.0f);
     // Architectural frame: restrained violet light rails and dark machined-metal separators.
-    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.42f));g.drawHorizontalLine(53,18.0f,(float)getWidth()-18.0f);
-    g.setColour(juce::Colour(0xff33283c));g.drawHorizontalLine(100,18.0f,(float)getWidth()-18.0f);
+    // Thorned silver-violet vines frame the wordmark, echoing the NOCTURNE FX guitar instrument.
+    drawNocturneVine(g,18.0f,8.0f,0.76f,false);
+    drawNocturneVine(g,238.0f,8.0f,0.68f,true);
+    g.setColour(juce::Colour(0xffb77bfa).withAlpha(0.48f));g.drawHorizontalLine(70,18.0f,(float)getWidth()-18.0f);
+    g.setColour(juce::Colour(0xff33283c));g.drawHorizontalLine(104,18.0f,(float)getWidth()-18.0f);
     auto dock=juce::Rectangle<float>(16.0f,(float)getHeight()-208.0f,(float)getWidth()-32.0f,158.0f);
     juce::ColourGradient metal(juce::Colour(0xff211a29),0.0f,dock.getY(),juce::Colour(0xff100e16),0.0f,dock.getBottom(),false);
     g.setGradientFill(metal);g.fillRoundedRectangle(dock,9.0f);
@@ -327,8 +383,8 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
 }
 void NocturneEQAudioProcessorEditor::resized(){
     auto area=getLocalBounds().reduced(16);
-    auto header=area.removeFromTop(42);
-    logo.setBounds(header.removeFromLeft(210).withSizeKeepingCentre(194,40));
+    auto header=area.removeFromTop(64);
+    logo.setBounds(header.removeFromLeft(250).withSizeKeepingCentre(218,52));
     auto right=header.removeFromRight(430);
     addButton.setBounds(right.removeFromRight(84).reduced(2,4));
     bypass.setBounds(right.removeFromRight(86).reduced(2,4));

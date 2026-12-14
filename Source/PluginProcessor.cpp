@@ -23,6 +23,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
  juce::StringArray bandChannels{"Follow Global","All Channels","Left","Right"};
  for(int ch=1;ch<=16;++ch) bandChannels.add("Channel "+juce::String(ch));
  p.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"global_bypass",1},"Global Bypass",false));
+ p.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"midi_learn",1},"MIDI Learn",false));
+ p.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"midi_cc",1},"MIDI CC",-1,127,-1));
+ p.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"midi_band",1},"MIDI Band",0,47,0));
  p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"channel_mode",1},"Channel Mode",juce::StringArray{"Stereo","Mid","Side","Left","Right"},0));
  p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"analyzer_source",1},"Analyzer Source",juce::StringArray{"Pre EQ","Post EQ"},0));
  p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"output_gain",1},"Output Gain",juce::NormalisableRange<float>(-24.0f,12.0f,0.01f),0.0f,juce::AudioParameterFloatAttributes().withLabel("dB")));
@@ -138,7 +141,10 @@ float NocturneEQAudioProcessor::getResponseDbAt(float frequencyHz) const noexcep
  }
  return juce::jlimit(-48.0f,48.0f,(float)(20.0*std::log10(juce::jmax(1.0e-8,std::abs(total)))));
 }
-void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer&){
+void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midiMessages){
+ const bool learning=parameters.getRawParameterValue("midi_learn")->load(std::memory_order_relaxed)>0.5f;
+ const int mappedCC=juce::roundToInt(parameters.getRawParameterValue("midi_cc")->load(std::memory_order_relaxed));
+ for(const auto metadata:midiMessages){const auto message=metadata.getMessage();if(!message.isController())continue;const int cc=message.getControllerNumber(),value=message.getControllerValue();if(learning){learnedMidiCC.store(cc,std::memory_order_relaxed);midiCCValue.store(value,std::memory_order_relaxed);midiCCCounter.fetch_add(1,std::memory_order_relaxed);break;}if(mappedCC>=0&&cc==mappedCC){midiCCValue.store(value,std::memory_order_relaxed);midiCCCounter.fetch_add(1,std::memory_order_relaxed);}}
  juce::ScopedNoDenormals guard;
  const int channels=juce::jmin(maxAudioChannels,getTotalNumInputChannels());
  const bool bypassed=globalBypass && globalBypass->load(std::memory_order_relaxed)>0.5f;

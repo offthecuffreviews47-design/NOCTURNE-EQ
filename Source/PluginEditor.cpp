@@ -56,7 +56,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     for(auto* b:{&addButton,&deleteButton,&resetButton,&abButton,&grabButton,&captureReferenceButton,&matchButton,&undoButton,&redoButton}){b->setColour(juce::TextButton::buttonColourId,panel2);b->setColour(juce::TextButton::textColourOffId,text);addAndMakeVisible(*b);}
     grabButton.setTooltip("Create editable EQ bands from peaks in the frozen spectrum.");captureReferenceButton.setTooltip("Capture the current spectrum as the EQ Match reference.");matchButton.setTooltip("Create EQ bands that move the current spectrum toward the captured reference.");
     grabButton.setClickingTogglesState(true);
-    grabButton.onClick=[this]{if(grabButton.getToggleState()){grabSpectrum();grabButton.setButtonText("GRAB ON");}else{spectrumFrozen=false;freezeSpectrum.setToggleState(false,juce::dontSendNotification);grabButton.setButtonText("SPECTRUM GRAB");graph.repaint();}};
+    grabButton.onClick=[this]{if(grabButton.getToggleState()){grabSpectrum();grabButton.setButtonText("GRAB ACTIVE");}else{clearGrabbedBands();spectrumFrozen=false;freezeSpectrum.setToggleState(false,juce::dontSendNotification);grabButton.setButtonText("SPECTRUM GRAB");graph.repaint();}};
     captureReferenceButton.onClick=[this]{for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)referenceSpectrum[(size_t)i]=processor.getSpectrumBin(i);referenceCaptured=true;captureReferenceButton.setButtonText("REF CAPTURED");};matchButton.onClick=[this]{matchSpectrum();};undoButton.onClick=[this]{undoEdit();};redoButton.onClick=[this]{redoEdit();};
     lastStateXml=processor.parameters.copyState().toXmlString();
     addAndMakeVisible(graph);
@@ -387,7 +387,9 @@ void NocturneEQAudioProcessorEditor::resized(){
 void NocturneEQAudioProcessorEditor::undoEdit(){if(undoStates.empty())return;redoStates.push_back(processor.parameters.copyState());auto state=undoStates.back();undoStates.pop_back();processor.parameters.replaceState(state);lastStateXml=processor.parameters.copyState().toXmlString();graph.repaint();}
 void NocturneEQAudioProcessorEditor::redoEdit(){if(redoStates.empty())return;undoStates.push_back(processor.parameters.copyState());auto state=redoStates.back();redoStates.pop_back();processor.parameters.replaceState(state);lastStateXml=processor.parameters.copyState().toXmlString();graph.repaint();}
 void NocturneEQAudioProcessorEditor::grabSpectrum(){
-    // Snapshot only for this operation. The independent FREEZE control owns analyzer freeze state.
+    // A new grab replaces the previous generated set, so repeated captures never accumulate stale nodes.
+    clearGrabbedBands();
+    // Snapshot the live analyzer and hold it while the grab is active.
     for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)
         frozenSpectrum[(size_t)i]=processor.getSpectrumBin(i);
     spectrumFrozen=true;
@@ -415,9 +417,18 @@ void NocturneEQAudioProcessorEditor::grabSpectrum(){
         set("frequency",hz);
         set("gain",juce::jlimit(-12.0f,12.0f,(v-mean)*96.0f));
         set("q",2.2f);set("type",0.0f);set("enabled",1.0f);
+        grabbedBandIndices.push_back(free);
         ++made;
     }
     graph.repaint();
+}
+void NocturneEQAudioProcessorEditor::clearGrabbedBands(){
+    for(const int band : grabbedBandIndices){
+        if(band<0||band>=NocturneEQAudioProcessor::bandCount)continue;
+        if(auto* enabled=processor.parameters.getParameter(key(band,"enabled")))
+            enabled->setValueNotifyingHost(enabled->convertTo0to1(0.0f));
+    }
+    grabbedBandIndices.clear();
 }
 void NocturneEQAudioProcessorEditor::matchSpectrum(){
     if(!referenceCaptured)return;

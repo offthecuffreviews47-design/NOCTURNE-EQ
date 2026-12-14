@@ -12,9 +12,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: nocturne-eq-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build-intel-macos:

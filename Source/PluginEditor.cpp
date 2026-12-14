@@ -34,6 +34,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     freq.setNumDecimalPlacesToDisplay(1);gain.setNumDecimalPlacesToDisplay(1);q.setNumDecimalPlacesToDisplay(2);output.setNumDecimalPlacesToDisplay(1);
     type.addItemList({"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"},1);addAndMakeVisible(type);
     channelMode.addItemList({"STEREO","MID","SIDE","LEFT","RIGHT"},1);addAndMakeVisible(channelMode);
+    analyzerSource.addItemList({"PRE EQ","POST EQ"},1);analyzerSource.setTooltip("Choose whether the live spectrum analyzes the signal before or after NOCTURNE EQ processing.");addAndMakeVisible(analyzerSource);
     bandChannel.addItemList({"FOLLOW GLOBAL","ALL CHANNELS","LEFT","RIGHT","CHANNEL 1","CHANNEL 2","CHANNEL 3","CHANNEL 4","CHANNEL 5","CHANNEL 6","CHANNEL 7","CHANNEL 8","CHANNEL 9","CHANNEL 10","CHANNEL 11","CHANNEL 12","CHANNEL 13","CHANNEL 14","CHANNEL 15","CHANNEL 16"},1);bandChannel.setTooltip("Route this band to all channels, left/right, or an individual channel in a discrete multichannel layout.");addAndMakeVisible(bandChannel);
     channelMode.setTooltip("Process the stereo signal, Mid, Side, Left or Right channel.");
     bandPicker.setTextWhenNothingSelected("BAND");for(int i=1;i<=NocturneEQAudioProcessor::bandCount;++i)bandPicker.addItem("Band "+juce::String(i),i);addAndMakeVisible(bandPicker);
@@ -52,6 +53,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     outAttach=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.parameters,"output_gain",output);
     bypassAttach=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,"global_bypass",bypass);
     channelModeAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,"channel_mode",channelMode);
+    analyzerSourceAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,"analyzer_source",analyzerSource);
     bandPicker.onChange=[this]{selectBand(bandPicker.getSelectedId()-1);};
     addButton.onClick=[this]{addBandAt({graph.getWidth()*0.5f,graph.getHeight()*0.5f});};
     deleteButton.onClick=[this]{removeSelected();};
@@ -270,6 +272,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     area.removeFromTop(7);
     auto footer=area.removeFromBottom(42);
     auto modeArea=footer.removeFromRight(132);channelMode.setBounds(modeArea.reduced(2,5));
+    auto sourceArea=footer.removeFromRight(112);analyzerSource.setBounds(sourceArea.reduced(2,5));
     analyzer.setBounds(footer.removeFromLeft(104).reduced(2,5));
     freezeSpectrum.setBounds(footer.removeFromLeft(88).reduced(2,5));
     mixView.setBounds(footer.removeFromLeft(100).reduced(2,5));

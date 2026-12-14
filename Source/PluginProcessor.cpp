@@ -179,6 +179,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  if(channels<2)mode=0;
  for(int c=getTotalNumInputChannels();c<getTotalNumOutputChannels();++c)buffer.clear(c,0,buffer.getNumSamples());
  const int n=buffer.getNumSamples();
+ const int analyzerMode=analyzerSource?juce::roundToInt(analyzerSource->load(std::memory_order_relaxed)):0;
  const int currentPhaseMode=phaseMode?juce::roundToInt(phaseMode->load(std::memory_order_relaxed)):0;
  if(!bypassed&&currentPhaseMode==1){
   for(int ch=0;ch<channels;++ch){const auto* mainInput=buffer.getReadPointer(ch);const auto* detectorInput=sidechainChannels>0?sidechainBuffer.getReadPointer(juce::jmin(ch,sidechainChannels-1)):mainInput;
@@ -201,7 +202,6 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
    inPeak=juce::jmax(inPeak,std::abs(left[i]));
    if(right!=nullptr)inPeak=juce::jmax(inPeak,std::abs(right[i]));
   }
-  const int analyzerMode=analyzerSource?juce::roundToInt(analyzerSource->load(std::memory_order_relaxed)):0;
   if(analyzerMode==0)pushAnalyserSamples(left,right,n);
   else if(analyzerMode==2&&sidechainChannels>0)pushAnalyserSamples(sidechainBuffer.getReadPointer(0),sidechainChannels>1?sidechainBuffer.getReadPointer(1):nullptr,n);
  }

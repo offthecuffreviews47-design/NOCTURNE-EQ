@@ -175,7 +175,12 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  const int mappedCC=juce::roundToInt(parameters.getRawParameterValue("midi_cc")->load(std::memory_order_relaxed));
  for(const auto metadata:midiMessages){const auto message=metadata.getMessage();if(!message.isController())continue;const int cc=message.getControllerNumber(),value=message.getControllerValue();if(learning){learnedMidiCC.store(cc,std::memory_order_relaxed);midiCCValue.store(value,std::memory_order_relaxed);midiCCCounter.fetch_add(1,std::memory_order_relaxed);break;}if(mappedCC>=0&&cc==mappedCC){midiCCValue.store(value,std::memory_order_relaxed);midiCCCounter.fetch_add(1,std::memory_order_relaxed);}}
  juce::ScopedNoDenormals guard;
- const int channels=juce::jmin(maxAudioChannels,getChannelCountOfBus(true,0));
+ // Always address the main buses through JUCE's bus views. The raw processBlock
+ // buffer can also contain sidechain channels, so its channel indices are not a
+ // reliable substitute for the main input/output bus layouts.
+ auto mainInputBuffer=getBusBuffer(buffer,true,0);
+ auto mainOutputBuffer=getBusBuffer(buffer,false,0);
+ const int channels=juce::jmin(maxAudioChannels,mainOutputBuffer.getNumChannels());
  auto sidechainBuffer=getBusBuffer(buffer,true,1);const int sidechainChannels=sidechainBuffer.getNumChannels();
  const bool bypassed=globalBypass && globalBypass->load(std::memory_order_relaxed)>0.5f;
  int mode=globalChannelMode?juce::roundToInt(globalChannelMode->load(std::memory_order_relaxed)):0;
@@ -186,7 +191,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  const int currentPhaseMode=phaseMode?juce::roundToInt(phaseMode->load(std::memory_order_relaxed)):0;
  if(!bypassed)for(auto& b:bands)updateBand(b);
  if(!bypassed&&currentPhaseMode==1){
-  for(int ch=0;ch<channels;++ch){const auto* mainInput=buffer.getReadPointer(ch);const auto* detectorInput=sidechainChannels>0?sidechainBuffer.getReadPointer(juce::jmin(ch,sidechainChannels-1)):mainInput;
+  for(int ch=0;ch<channels;++ch){const auto* mainInput=mainOutputBuffer.getReadPointer(ch);const auto* detectorInput=sidechainChannels>0?sidechainBuffer.getReadPointer(juce::jmin(ch,sidechainChannels-1)):mainInput;
    for(auto& b:bands)if(b.dynamicEnabled&&b.dynamicEnabled->load(std::memory_order_relaxed)>0.5f){
     const float attackSeconds=juce::jmax(0.1f,b.attack->load(std::memory_order_relaxed))*0.001f;
     const float releaseSeconds=juce::jmax(5.0f,b.release->load(std::memory_order_relaxed))*0.001f;
@@ -199,8 +204,8 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  }
  float inPeak=0.0f,outPeak=0.0f;
  if(channels>0){
-  const auto* left=buffer.getReadPointer(0);
-  const auto* right=channels>1?buffer.getReadPointer(1):nullptr;
+  const auto* left=mainInputBuffer.getReadPointer(0);
+  const auto* right=channels>1?mainInputBuffer.getReadPointer(1):nullptr;
   float leftInputPeak=0.0f,rightInputPeak=0.0f;
   for(int i=0;i<n;++i){
    leftInputPeak=juce::jmax(leftInputPeak,std::abs(left[i]));
@@ -214,7 +219,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  }
  // Convert to an orthonormal Mid/Side working pair before filtering.
  if(channels==2&&(mode==1||mode==2)){
-  auto* left=buffer.getWritePointer(0);auto* right=buffer.getWritePointer(1);
+  auto* left=mainOutputBuffer.getWritePointer(0);auto* right=mainOutputBuffer.getWritePointer(1);
   constexpr float k=0.70710678118f;
   for(int i=0;i<n;++i){const float l=left[i],r=right[i];left[i]=(l+r)*k;right[i]=(l-r)*k;}
  }
@@ -223,7 +228,7 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
  const float outGain=bypassed?1.0f:juce::Decibels::decibelsToGain(outputGainDb?outputGainDb->load(std::memory_order_relaxed):0.0f);
  for(int ch=0;ch<channels;++ch){
   const bool processThisChannel=(mode==0)||(mode==1&&ch==0)||(mode==2&&ch==1)||(mode==3&&ch==0)||(mode==4&&ch==1);
-  auto* d=buffer.getWritePointer(ch);
+  auto* d=mainOutputBuffer.getWritePointer(ch);
   for(int i=0;i<n;++i){
    float x=d[i];
    if(!bypassed&&currentPhaseMode==0)for(auto& b:bands)if(b.wasEnabled){

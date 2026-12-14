@@ -95,5 +95,6 @@ private:
     int lastPhaseMode=-1;
     NocturneMixRegistry::Handle mixHandle{};
     std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
+     std::array<std::atomic<float>, 2> inputChannelPeak{{0.0f, 0.0f}}, outputChannelPeak{{0.0f, 0.0f}};
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessor)
 };

@@ -88,6 +88,7 @@ private:
     };
     void timerCallback() override;
     void selectBand(int);
+    void updateDynamicPanel();
     int hitBand(juce::Point<float>) const;
     void moveSelected(juce::Point<float>, bool adjustQ = false);
     void addBandAt(juce::Point<float>);
@@ -107,6 +108,7 @@ private:
     juce::ComboBox bandPicker, type, channelMode, bandChannel, analyzerSource, analyzerSmoothing, slope, phaseMode;
     juce::ToggleButton dynamicBand, midiLearn;
     juce::Slider dynThreshold,dynRange,dynAttack,dynRelease;
+    juce::Label dynThresholdLabel,dynRangeLabel,dynAttackLabel,dynReleaseLabel;
     juce::Slider freq, gain, q, output;
     juce::ToggleButton active, bypass, analyzer, mixView, freezeSpectrum, sketch;
     juce::TextButton addButton{"＋ ADD"}, deleteButton{"REMOVE"}, resetButton{"RESET"}, abButton{"A / B"}, grabButton{"SPECTRUM GRAB"}, captureReferenceButton{"CAPTURE REF"}, matchButton{"EQ MATCH"}, undoButton{"UNDO"}, redoButton{"REDO"};

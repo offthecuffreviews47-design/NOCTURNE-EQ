@@ -61,6 +61,8 @@ private:
         std::atomic<float>* dynamicEnabled=nullptr; std::atomic<float>* threshold=nullptr;
         std::atomic<float>* range=nullptr; std::atomic<float>* attack=nullptr; std::atomic<float>* release=nullptr;
         std::array<float,maxAudioChannels> detectorEnvelope{};
+        std::array<ChannelState,maxAudioChannels> detectorState{};
+        Coefficients detectorCoefficients{};
         std::array<Coefficients,4> current{}, target{};
         std::array<std::array<ChannelState,4>,maxAudioChannels> stageState{};
         int activeStages=1;

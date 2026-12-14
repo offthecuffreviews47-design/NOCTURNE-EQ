@@ -40,6 +40,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     dynThreshold.setTooltip("Dynamic detector threshold in dBFS.");dynRange.setTooltip("Dynamic gain range in dB.");dynAttack.setTooltip("Dynamic detector attack in milliseconds.");dynRelease.setTooltip("Dynamic detector release in milliseconds.");
     type.addItemList({"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass","All Pass"},1);addAndMakeVisible(type);
     channelMode.addItemList({"STEREO","MID","SIDE","LEFT","RIGHT"},1);addAndMakeVisible(channelMode);
+    phaseMode.addItemList({"NATURAL PHASE","LINEAR PHASE"},1);phaseMode.setTooltip("Natural Phase uses the low-latency biquad engine. Linear Phase uses a symmetric FIR with reported latency.");addAndMakeVisible(phaseMode);
     analyzerSource.addItemList({"PRE EQ","POST EQ","EXTERNAL SC"},1);analyzerSource.setTooltip("Choose the live spectrum source: before EQ, after EQ, or the external sidechain input.");addAndMakeVisible(analyzerSource);
     slope.addItemList({"12 dB/oct","24 dB/oct","36 dB/oct","48 dB/oct"},1);slope.setTooltip("Select 12, 24, 36 or 48 dB/octave roll-off for low-cut and high-cut filters.");addAndMakeVisible(slope);
     bandChannel.addItemList({"FOLLOW GLOBAL","ALL CHANNELS","LEFT","RIGHT","CHANNEL 1","CHANNEL 2","CHANNEL 3","CHANNEL 4","CHANNEL 5","CHANNEL 6","CHANNEL 7","CHANNEL 8","CHANNEL 9","CHANNEL 10","CHANNEL 11","CHANNEL 12","CHANNEL 13","CHANNEL 14","CHANNEL 15","CHANNEL 16"},1);bandChannel.setTooltip("Route this band to all channels, left/right, or an individual channel in a discrete multichannel layout.");addAndMakeVisible(bandChannel);
@@ -65,6 +66,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     bypassAttach=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.parameters,"global_bypass",bypass);
     channelModeAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,"channel_mode",channelMode);
     analyzerSourceAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,"analyzer_source",analyzerSource);
+    phaseModeAttach=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.parameters,"phase_mode",phaseMode);
     bandPicker.onChange=[this]{selectBand(bandPicker.getSelectedId()-1);};
     addButton.onClick=[this]{addBandAt({graph.getWidth()*0.5f,graph.getHeight()*0.5f});};
     deleteButton.onClick=[this]{removeSelected();};
@@ -310,6 +312,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     auto footer=area.removeFromBottom(42);
     auto modeArea=footer.removeFromRight(132);channelMode.setBounds(modeArea.reduced(2,5));
     auto sourceArea=footer.removeFromRight(112);analyzerSource.setBounds(sourceArea.reduced(2,5));
+    auto phaseArea=footer.removeFromRight(126);phaseMode.setBounds(phaseArea.reduced(2,5));
     analyzer.setBounds(footer.removeFromLeft(104).reduced(2,5));
     freezeSpectrum.setBounds(footer.removeFromLeft(88).reduced(2,5));
     mixView.setBounds(footer.removeFromLeft(100).reduced(2,5));

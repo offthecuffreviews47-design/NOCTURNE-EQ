@@ -411,12 +411,12 @@ void NocturneEQAudioProcessorEditor::resized(){
     const int oy=juce::roundToInt(((float)getHeight()-designH*scale)*0.5f);
     auto b=[&](int x,int y,int w,int h){return juce::Rectangle<int>(ox+juce::roundToInt(x*scale),oy+juce::roundToInt(y*scale),juce::jmax(1,juce::roundToInt(w*scale)),juce::jmax(1,juce::roundToInt(h*scale)));};
     logo.setBounds(b(190,4,660,90));
-    addButton.setBounds(b(225,82,76,30));bypass.setBounds(b(307,82,76,30));abButton.setBounds(b(389,82,76,30));undoButton.setBounds(b(471,82,76,30));redoButton.setBounds(b(553,82,76,30));bandPreset.setBounds(b(635,82,180,30));
-    analyzer.setBounds(b(183,116,92,30));freezeSpectrum.setBounds(b(280,116,92,30));mixView.setBounds(b(377,116,92,30));sketch.setBounds(b(474,116,92,30));grabButton.setBounds(b(571,116,92,30));captureReferenceButton.setBounds(b(668,116,92,30));matchButton.setBounds(b(765,116,92,30));
-    graph.setBounds(b(110,176,820,258));
-    auto selectors=b(156,442,728,34);
+    addButton.setBounds(b(225,98,76,30));bypass.setBounds(b(307,98,76,30));abButton.setBounds(b(389,98,76,30));undoButton.setBounds(b(471,98,76,30));redoButton.setBounds(b(553,98,76,30));bandPreset.setBounds(b(635,98,180,30));
+    analyzer.setBounds(b(183,132,92,30));freezeSpectrum.setBounds(b(280,132,92,30));mixView.setBounds(b(377,132,92,30));sketch.setBounds(b(474,132,92,30));grabButton.setBounds(b(571,132,92,30));captureReferenceButton.setBounds(b(668,132,92,30));matchButton.setBounds(b(765,132,92,30));
+    graph.setBounds(b(110,170,820,246));
+    auto selectors=b(156,424,728,34);
     bandLabel.setBounds(selectors.removeFromLeft(66).reduced(2,2));bandPicker.setBounds(selectors.removeFromLeft(74).reduced(2,2));active.setBounds(selectors.removeFromLeft(72).reduced(2,2));type.setBounds(selectors.removeFromLeft(100).reduced(2,2));slope.setBounds(selectors.removeFromLeft(92).reduced(2,2));bandChannel.setBounds(selectors.removeFromLeft(142).reduced(2,2));dynamicBand.setBounds(selectors.removeFromLeft(82).reduced(2,2));midiLearn.setBounds(selectors.removeFromLeft(100).reduced(2,2));
-    auto dialRow=b(240,494,560,126);const int dialWidth=140;
+    auto dialRow=b(240,478,560,126);const int dialWidth=140;
     auto dial=[&](juce::Label& label,juce::Slider& slider,const juce::String& caption){auto cell=dialRow.removeFromLeft(dialWidth);label.setText(caption,juce::dontSendNotification);label.setJustificationType(juce::Justification::centred);label.setBounds(cell.removeFromTop(13).reduced(3,0));slider.setBounds(cell.reduced(3,0));};
     dial(fLabel,freq,"FREQUENCY");dial(gLabel,gain,"GAIN");dial(qLabel,q,"Q / WIDTH");dial(outLabel,output,"OUTPUT");
     const bool show=dynamicBand.getToggleState();

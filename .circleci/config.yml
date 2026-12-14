@@ -11,6 +11,10 @@ jobs:
       - checkout
 
       - run:
+          name: Install CMake
+          command: brew install cmake
+
+      - run:
           name: Check build tools
           command: |
             xcodebuild -version

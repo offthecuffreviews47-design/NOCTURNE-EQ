@@ -108,6 +108,28 @@ void NocturneEQAudioProcessor::pushAnalyserSamples(const float* left,const float
   }
  }
 }
+void NocturneEQAudioProcessor::rebuildLinearPhaseKernel() noexcept {
+ linearFFTBuffer.fill(0.0f);
+ constexpr int fftSize=1024,half=fftSize/2,center=linearPhaseTaps/2;
+ for(int k=0;k<=half;++k){
+  const float hz=(float)k*(float)currentSampleRate/(float)fftSize;
+  const float mag=juce::Decibels::decibelsToGain(getResponseDbAt(juce::jmax(1.0f,hz)));
+  linearFFTBuffer[(size_t)(2*k)]=mag;
+  if(k>0&&k<half)linearFFTBuffer[(size_t)(2*(fftSize-k))]=mag;
+ }
+ linearFFT.perform(linearFFTBuffer.data(),linearFFTBuffer.data(),true);
+ double sum=0.0;
+ for(int tap=0;tap<linearPhaseTaps;++tap){
+  const int index=(tap-center+fftSize)%fftSize;
+  const float phase=juce::MathConstants<float>::twoPi*(float)tap/(float)(linearPhaseTaps-1);
+  const float window=0.42f-0.5f*std::cos(phase)+0.08f*std::cos(2.0f*phase);
+  const float value=linearFFTBuffer[(size_t)(2*index)]/(float)fftSize*window;
+  linearPhaseKernel[(size_t)tap]=value;sum+=value;
+ }
+ if(std::abs(sum)>1.0e-9)for(auto& v:linearPhaseKernel)v=(float)(v/sum);
+ linearPhaseHistory={};linearPhaseWrite.fill(0);
+ linearPhaseDirty.store(false,std::memory_order_relaxed);
+}
 void NocturneEQAudioProcessor::performAnalysis()noexcept{
  std::copy(analysisFifo.begin(),analysisFifo.end(),fftBuffer.begin());
  window.multiplyWithWindowingTable(fftBuffer.data(),4096);
@@ -136,7 +158,7 @@ float NocturneEQAudioProcessor::getResponseDbAt(float frequencyHz) const noexcep
   static constexpr float butterworthQ[4][4]={{0.70710678f,0.70710678f,0.70710678f,0.70710678f},{0.5411961f,1.306563f,0.70710678f,0.70710678f},{0.5176381f,0.70710678f,1.931852f,0.70710678f},{0.5097956f,0.6013449f,0.8999762f,2.562915f}};
   for(int stage=0;stage<stages;++stage){
    const float qv=stages>1?butterworthQ[stages-1][stage]:p.getRawParameterValue("band"+juce::String(i+1)+"_q")->load();
-   const auto c=makeCoefficients(sr,p.getRawParameterValue("band"+juce::String(i+1)+"_frequency")->load(),p.getRawParameterValue("band"+juce::String(i+1)+"_gain")->load(),qv,type);
+   const auto c=makeCoefficients(sr,p.getRawParameterValue("band"+juce::String(i+1)+"_frequency")->load(),p.getRawParameterValue("band"+juce::String(i+1)+"_gain")->load()+bands[(size_t)i].lastDynamicGain,qv,type);
    const std::complex<double> num=(double)c.b0+(double)c.b1*z1+(double)c.b2*z2;
    const std::complex<double> den=1.0+(double)c.a1*z1+(double)c.a2*z2;
    if(std::abs(den)>1.0e-12) total*=num/den;

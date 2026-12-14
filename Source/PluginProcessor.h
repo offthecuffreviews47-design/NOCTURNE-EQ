@@ -42,6 +42,7 @@ public:
     std::atomic<float>* globalBypass = nullptr;
     std::atomic<float>* outputGainDb = nullptr;
     std::atomic<float>* globalChannelMode = nullptr;
+    std::atomic<float>* analyzerSource = nullptr;
 private:
     struct Coefficients { float b0=1, b1=0, b2=0, a1=0, a2=0; };
     struct ChannelState {

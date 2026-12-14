@@ -276,7 +276,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     footer.removeFromLeft(12);
     deleteButton.setBounds(footer.removeFromRight(82).reduced(2,5));
     resetButton.setBounds(footer.removeFromRight(82).reduced(2,5));
-    auto controls=area.removeFromBottom(132);
+    auto controls=area.removeFromBottom(132); // Reserve vertical room for the new per-band channel selector.
     bandLabel.setBounds(controls.removeFromTop(18));
     auto row=controls;
     auto left=row.removeFromLeft(112);

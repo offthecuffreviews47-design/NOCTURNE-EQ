@@ -17,7 +17,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     interfaceLookAndFeel.setAssets(BinaryData::nocturne_button_svg, BinaryData::nocturne_button_svgSize, BinaryData::nocturne_dropdown_svg, BinaryData::nocturne_dropdown_svgSize);
     logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
     headerImage=juce::ImageFileFormat::loadFrom(BinaryData::nocturne_header_jpg,BinaryData::nocturne_header_jpgSize);
-    backgroundImage=juce::ImageFileFormat::loadFrom(BinaryData::a_dark_gothic_futuristic_fantasy_sci_fi_backgrou_png,BinaryData::a_dark_gothic_futuristic_fantasy_sci_fi_backgrou_pngSize);
+    backgroundImage=juce::ImageFileFormat::loadFrom(BinaryData::BGNEW_png,BinaryData::BGNEW_pngSize);
     auto knobOnImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_on_png, BinaryData::knob_on_pngSize);
     auto knobOffImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_off_png, BinaryData::knob_off_pngSize);
     if (knobOnImage.isValid()) knobOnImage = knobOnImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);

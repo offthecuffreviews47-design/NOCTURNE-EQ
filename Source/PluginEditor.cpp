@@ -396,6 +396,21 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
         const int x=(getWidth()-w)/2,y=(getHeight()-h)/2;
         g.drawImage(backgroundImage, juce::Rectangle<float>((float)x,(float)y,(float)w,(float)h), juce::RectanglePlacement::centred);
         g.setColour(juce::Colour(0xff07040d).withAlpha(0.18f));g.fillRect(x,y,w,h);
+
+        // A restrained translucent violet-glass surface separates only the
+        // EQ graph, band selectors and main dial row from the artwork.
+        const juce::Rectangle<float> workSurface(
+            (float)x + 96.0f * scale, (float)y + 194.0f * scale,
+            848.0f * scale, 408.0f * scale);
+        juce::ColourGradient surfaceTint(
+            juce::Colour(0xff21172b).withAlpha(0.23f),
+            workSurface.getX(), workSurface.getY(),
+            juce::Colour(0xff100c17).withAlpha(0.19f),
+            workSurface.getRight(), workSurface.getBottom(), false);
+        g.setGradientFill(surfaceTint);
+        g.fillRoundedRectangle(workSurface, 12.0f * scale);
+        g.setColour(juce::Colour(0xffc19ae4).withAlpha(0.16f));
+        g.drawRoundedRectangle(workSurface, 12.0f * scale, 1.0f * scale);
     }
     g.setColour(juce::Colour(0xff59416b).withAlpha(0.48f));
     g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(5.0f),10.0f,1.0f);

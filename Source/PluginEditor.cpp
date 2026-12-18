@@ -69,9 +69,9 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     sketch.setButtonText("EQ SKETCH");sketch.setColour(juce::ToggleButton::textColourId,text);sketch.setColour(juce::ToggleButton::tickColourId,violet);sketch.setTooltip("Draw an EQ response directly on the graph and convert it into editable parametric bands.");addAndMakeVisible(sketch);
     freezeSpectrum.setButtonText("FREEZE");freezeSpectrum.setColour(juce::ToggleButton::textColourId,text);freezeSpectrum.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(freezeSpectrum);
     for(auto* b:{&addButton,&deleteButton,&resetButton,&abButton,&grabButton,&captureReferenceButton,&matchButton,&undoButton,&redoButton}){b->setColour(juce::TextButton::buttonColourId,panel2);b->setColour(juce::TextButton::textColourOffId,text);addAndMakeVisible(*b);}
-    grabButton.setTooltip("Create editable EQ bands from peaks in the frozen spectrum.");captureReferenceButton.setTooltip("Capture the current spectrum as the EQ Match reference.");matchButton.setTooltip("Create EQ bands that move the current spectrum toward the captured reference.");
+    grabButton.setTooltip("Capture the current spectrum as a reference trace. The live analyzer remains visible and no EQ settings are changed.");captureReferenceButton.setTooltip("Capture the current spectrum as the EQ Match reference.");matchButton.setTooltip("Create EQ bands that move the current spectrum toward the captured reference.");
     grabButton.setClickingTogglesState(true);
-    grabButton.onClick=[this]{if(grabButton.getToggleState()){grabSpectrum();grabButton.setButtonText("GRAB ACTIVE");}else{clearGrabbedBands();spectrumFrozen=false;freezeSpectrum.setToggleState(false,juce::dontSendNotification);grabButton.setButtonText("SPECTRUM GRAB");graph.repaint();}};
+    grabButton.onClick=[this]{if(grabButton.getToggleState()){grabSpectrum();grabButton.setButtonText("GRAB HELD");}else{spectrumGrabActive=false;grabButton.setButtonText("SPECTRUM GRAB");graph.repaint();}};
     captureReferenceButton.onClick=[this]{for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)referenceSpectrum[(size_t)i]=processor.getSpectrumBin(i);referenceCaptured=true;captureReferenceButton.setButtonText("REF CAPTURED");};matchButton.onClick=[this]{matchSpectrum();};undoButton.onClick=[this]{undoEdit();};redoButton.onClick=[this]{redoEdit();};
     lastStateXml=processor.parameters.copyState().toXmlString();
     addAndMakeVisible(graph);
@@ -293,18 +293,23 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
             g.setColour(juce::Colour(0xffc8a6ee));g.setFont(10.0f);
             g.drawText("MIX VIEW  /  "+juce::String(visibleInstances)+" INSTANCES",12,25,240,14,juce::Justification::left);
         }
-        juce::Path spectrum, peak;std::vector<juce::Point<float>> points,peakPoints;
+        juce::Path spectrum, peak, grabbed;std::vector<juce::Point<float>> points,peakPoints,grabbedPoints;
         points.reserve((size_t)plotW);peakPoints.reserve((size_t)plotW);
+        if(owner.spectrumGrabActive)grabbedPoints.reserve((size_t)plotW);
         for(int px=0;px<(int)plotW;++px){
             const float hz=20.0f*std::pow(1000.0f,(float)px/plotW);
             const float binPos=juce::jlimit(1.0f,(float)(NocturneEQAudioProcessor::analyserBins-2),hz*4096.0f/(float)juce::jmax(1.0,owner.processor.getSampleRate()));
             const int bin=(int)binPos;const float frac=binPos-(float)bin;
             const auto read=[&](int index){return owner.spectrumFrozen?owner.frozenSpectrum[(size_t)index]:owner.processor.getSpectrumBin(index);};
-            const float level=juce::jmap(frac,read(bin),read(bin+1));
+            const float level=juce::jlimit(0.0f,1.0f,juce::jmap(frac,read(bin),read(bin+1)));
             const float y=h-22.0f-level*h*0.84f;
             points.emplace_back((float)px,y);
-            const float held=juce::jmax(level,juce::jmap(frac,owner.peakHold[(size_t)bin],owner.peakHold[(size_t)(bin+1)]));
+            const float held=juce::jlimit(0.0f,1.0f,juce::jmax(level,juce::jmap(frac,owner.peakHold[(size_t)bin],owner.peakHold[(size_t)(bin+1)])));
             peakPoints.emplace_back((float)px,h-22.0f-held*h*0.84f);
+            if(owner.spectrumGrabActive){
+                const float captured=juce::jlimit(0.0f,1.0f,juce::jmap(frac,owner.grabbedSpectrum[(size_t)bin],owner.grabbedSpectrum[(size_t)(bin+1)]));
+                grabbedPoints.emplace_back((float)px,h-22.0f-captured*h*0.84f);
+            }
         }
         const auto makeSmooth=[](const std::vector<juce::Point<float>>& pts){
             juce::Path path;if(pts.empty())return path;path.startNewSubPath(pts.front());
@@ -312,11 +317,17 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
             if(pts.size()>1)path.lineTo(pts.back());return path;
         };
         spectrum=makeSmooth(points);peak=makeSmooth(peakPoints);
+        if(owner.spectrumGrabActive)grabbed=makeSmooth(grabbedPoints);
         juce::Path area=spectrum;area.lineTo(plotW,h-22.0f);area.lineTo(0.0f,h-22.0f);area.closeSubPath();
         juce::ColourGradient grad(juce::Colour(0xffbd8cf0).withAlpha(0.27f),0,h*0.18f,juce::Colour(0xff76509a).withAlpha(0.008f),0,h-22.0f,false);
         g.setGradientFill(grad);g.fillPath(area);
         g.setColour(juce::Colour(0xffd8c4ee).withAlpha(0.44f));g.strokePath(peak,juce::PathStrokeType(0.9f));
         g.setColour(owner.spectrumFrozen?juce::Colour(0xffffcf70):juce::Colour(0xffc99af8));g.strokePath(spectrum,juce::PathStrokeType(1.65f));
+        if(owner.spectrumGrabActive){
+            g.setColour(juce::Colour(0xff8be3dc).withAlpha(0.96f));
+            g.strokePath(grabbed,juce::PathStrokeType(2.0f));
+            g.setFont(9.0f);g.drawText("GRABBED REFERENCE",juce::Rectangle<int>((int)plotW-142,7,132,14),juce::Justification::centredRight);
+        }
     }
     juce::Path response;std::vector<juce::Point<float>> responsePts;responsePts.reserve((size_t)plotW);
     for(int px=0;px<(int)plotW;++px){
@@ -509,48 +520,13 @@ void NocturneEQAudioProcessorEditor::resized(){
 void NocturneEQAudioProcessorEditor::undoEdit(){if(undoStates.empty())return;redoStates.push_back(processor.parameters.copyState());auto state=undoStates.back();undoStates.pop_back();processor.parameters.replaceState(state);lastStateXml=processor.parameters.copyState().toXmlString();graph.repaint();}
 void NocturneEQAudioProcessorEditor::redoEdit(){if(redoStates.empty())return;undoStates.push_back(processor.parameters.copyState());auto state=redoStates.back();redoStates.pop_back();processor.parameters.replaceState(state);lastStateXml=processor.parameters.copyState().toXmlString();graph.repaint();}
 void NocturneEQAudioProcessorEditor::grabSpectrum(){
-    // A new grab replaces the previous generated set, so repeated captures never accumulate stale nodes.
-    clearGrabbedBands();
-    // Snapshot the live analyzer and hold it while the grab is active.
-    for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i)
-        frozenSpectrum[(size_t)i]=processor.getSpectrumBin(i);
-    spectrumFrozen=true;
-    freezeSpectrum.setToggleState(true,juce::dontSendNotification);
-    std::array<float,NocturneEQAudioProcessor::analyserBins> values=frozenSpectrum;
-    constexpr int firstUsableBin=4;
-    float mean=0.0f;
-    for(int i=firstUsableBin;i<(int)values.size();++i)mean+=values[(size_t)i];
-    mean/=float(values.size()-firstUsableBin);
-    int made=0;
-    const double sampleRate=juce::jmax(1.0,processor.getSampleRate());
-    for(int i=5;i<(int)values.size()-5&&made<12;i+=2){
-        const float v=values[(size_t)i];
-        if(v<=values[(size_t)(i-1)]||v<values[(size_t)(i+1)]||v<=mean+0.035f)continue;
-        int free=-1;
-        for(int b=0;b<NocturneEQAudioProcessor::bandCount;++b)
-            if(processor.parameters.getRawParameterValue(key(b,"enabled"))->load()<0.5f){free=b;break;}
-        if(free<0)break;
-        const float hz=juce::jlimit(20.0f,juce::jmin(20000.0f,(float)(sampleRate*0.49)),
-                                    (float)i*(float)sampleRate/4096.0f);
-        auto set=[&](const juce::String& name,float value){
-            if(auto* p=processor.parameters.getParameter(key(free,name)))
-                p->setValueNotifyingHost(p->convertTo0to1(value));
-        };
-        set("frequency",hz);
-        set("gain",juce::jlimit(-12.0f,12.0f,(v-mean)*96.0f));
-        set("q",2.2f);set("type",0.0f);set("enabled",1.0f);
-        grabbedBandIndices.push_back(free);
-        ++made;
+    // Capture a visual reference only. Keep the live analyzer and EQ parameters untouched.
+    for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i){
+        const float value=spectrumFrozen?frozenSpectrum[(size_t)i]:processor.getSpectrumBin(i);
+        grabbedSpectrum[(size_t)i]=juce::jlimit(0.0f,1.0f,value);
     }
+    spectrumGrabActive=true;
     graph.repaint();
-}
-void NocturneEQAudioProcessorEditor::clearGrabbedBands(){
-    for(const int band : grabbedBandIndices){
-        if(band<0||band>=NocturneEQAudioProcessor::bandCount)continue;
-        if(auto* enabled=processor.parameters.getParameter(key(band,"enabled")))
-            enabled->setValueNotifyingHost(enabled->convertTo0to1(0.0f));
-    }
-    grabbedBandIndices.clear();
 }
 void NocturneEQAudioProcessorEditor::matchSpectrum(){
     if(!referenceCaptured)return;    int made=0;
@@ -570,6 +546,6 @@ void NocturneEQAudioProcessorEditor::timerCallback(){
     const int learned=processor.learnedMidiCC.load(std::memory_order_relaxed);if(learned>=0&&learned!=lastLearnedCC){lastLearnedCC=learned;auto* cc=processor.parameters.getParameter("midi_cc");cc->setValueNotifyingHost(cc->convertTo0to1((float)learned));auto* learn=processor.parameters.getParameter("midi_learn");learn->setValueNotifyingHost(0.0f);midiLearn.setToggleState(false,juce::dontSendNotification);}
     const int midiCounter=processor.midiCCCounter.load(std::memory_order_relaxed);if(midiCounter!=lastMidiCounter){lastMidiCounter=midiCounter;const int value=processor.midiCCValue.load(std::memory_order_relaxed);const int band=juce::roundToInt(processor.parameters.getRawParameterValue("midi_band")->load());if(value>=0){auto* gainParam=processor.parameters.getParameter(key(band,"gain"));gainParam->setValueNotifyingHost(gainParam->convertTo0to1(juce::jmap((float)value,0.0f,127.0f,-24.0f,24.0f)));}}
     if(++historyTick>=12){historyTick=0;const auto state=processor.parameters.copyState();const auto xml=state.toXmlString();if(xml!=lastStateXml){auto previousXml=juce::XmlDocument::parse(lastStateXml);if(previousXml)undoStates.push_back(juce::ValueTree::fromXml(*previousXml));if(undoStates.size()>80)undoStates.erase(undoStates.begin());redoStates.clear();lastStateXml=xml;}}
-    if(!spectrumFrozen)for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i){const float v=processor.getSpectrumBin(i);peakHold[(size_t)i]=juce::jmax(v,peakHold[(size_t)i]*0.985f);}
+    for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i){const float v=juce::jlimit(0.0f,1.0f,processor.getSpectrumBin(i));peakHold[(size_t)i]=juce::jmax(v,peakHold[(size_t)i]*0.985f);}
     graph.repaint();
 }

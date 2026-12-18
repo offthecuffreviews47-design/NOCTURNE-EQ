@@ -117,16 +117,16 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ta, channelModeAttach, bandChannelAttach, analyzerSourceAttach, analyzerSmoothingAttach, slopeAttach, phaseModeAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ea, bypassAttach, dynamicAttach;
     juce::ValueTree snapshotA, snapshotB;
-    bool abInitialised = false, showingB = false, analyzerEnabled = true, mixViewEnabled = false, spectrumFrozen = false, sketchEnabled = false;
+    bool abInitialised = false, showingB = false, analyzerEnabled = true, mixViewEnabled = false, spectrumFrozen = false, spectrumGrabActive = false, sketchEnabled = false;
     std::vector<juce::Point<float>> sketchPoints;
     std::array<float,NocturneEQAudioProcessor::analyserBins> referenceSpectrum{};
     bool referenceCaptured=false;
     std::vector<juce::ValueTree> undoStates,redoStates;
     juce::String lastStateXml;
     int historyTick=0, lastMidiCounter=0, lastLearnedCC=-1;
-    void undoEdit(); void redoEdit(); void grabSpectrum(); void clearGrabbedBands(); void matchSpectrum();
+    void undoEdit(); void redoEdit(); void grabSpectrum(); void matchSpectrum();
     std::array<float, NocturneEQAudioProcessor::analyserBins> frozenSpectrum{};
-    std::vector<int> grabbedBandIndices;
+    std::array<float, NocturneEQAudioProcessor::analyserBins> grabbedSpectrum{};
     std::array<float, NocturneEQAudioProcessor::analyserBins> peakHold{};
     int selected = 0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessorEditor)

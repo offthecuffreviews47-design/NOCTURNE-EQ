@@ -1,0 +1,42 @@
+name: NOCTURNE-EQ Intel macOS Plugin Build
+
+on:
+  push:
+    branches:
+      - main
+      - feature/pro-eq-complete-workflow
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-intel-macos:
+    name: Build AU and VST3 (Intel)
+    runs-on: macos-15-intel
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select Xcode command line tools
+        run: xcode-select -p
+
+      - name: Configure x86_64 Release build
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+
+      - name: Build AU and VST3 plugins
+        run: cmake --build build --config Release --parallel 3
+
+      - name: Upload plugin build products
+        uses: actions/upload-artifact@v4
+        with:
+          name: nocturne-eq-intel-macos-${{ github.sha }}
+          path: |
+            build/NOCTURNE_EQ_artefacts/Release/AU/*.component
+            build/NOCTURNE_EQ_artefacts/Release/VST3/*.vst3
+          if-no-files-found: error
+          retention-days: 14

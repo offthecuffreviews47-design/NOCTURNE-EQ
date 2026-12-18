@@ -1,0 +1,64 @@
+version: 2.1
+
+jobs:
+  build-intel-macos:
+    macos:
+      xcode: 15.4.0
+    resource_class: m4pro.medium
+    environment:
+      CMAKE_BUILD_PARALLEL_LEVEL: "3"
+    steps:
+      - checkout
+
+      - run:
+          name: Install CMake
+          command: brew install cmake
+
+      - run:
+          name: Check build tools
+          command: |
+            xcodebuild -version
+            cmake --version
+            xcrun --sdk macosx --show-sdk-version
+
+      - run:
+          name: Configure Intel x86_64 Release build
+          command: |
+            cmake -S . -B build \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+
+      - run:
+          name: Build AU and VST3 plugins
+          command: cmake --build build --config Release --parallel 3
+
+      - run:
+          name: Verify and package plugin bundles
+          command: |
+            AU_PATH="build/NOCTURNE_EQ_artefacts/Release/AU/NOCTURNE EQ.component"
+            VST3_PATH="build/NOCTURNE_EQ_artefacts/Release/VST3/NOCTURNE EQ.vst3"
+            test -d "$AU_PATH"
+            test -d "$VST3_PATH"
+            ditto -c -k --sequesterRsrc --keepParent "$AU_PATH" "build/NOCTURNE-EQ-Intel-AU.zip"
+            ditto -c -k --sequesterRsrc --keepParent "$VST3_PATH" "build/NOCTURNE-EQ-Intel-VST3.zip"
+            ls -lh build/NOCTURNE-EQ-Intel-*.zip
+            echo "AU and VST3 bundles were verified and packaged."
+
+      - store_artifacts:
+          path: build/NOCTURNE-EQ-Intel-AU.zip
+          destination: NOCTURNE-EQ-Intel-AU.zip
+
+      - store_artifacts:
+          path: build/NOCTURNE-EQ-Intel-VST3.zip
+          destination: NOCTURNE-EQ-Intel-VST3.zip
+
+workflows:
+  build-intel-plugin:
+    jobs:
+      - build-intel-macos:
+          filters:
+            branches:
+              only:
+                - main
+                - feature/pro-eq-complete-workflow

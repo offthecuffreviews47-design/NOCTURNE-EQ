@@ -76,8 +76,9 @@ jobs:
           destination: NOCTURNE-EQ-macOS-Intel.pkg
 
   build-windows-x64:
-    windows:
-      version: "2022.10.1"
+    machine:
+      image: "windows-server-2022-gui:current"
+      shell: "powershell.exe -ExecutionPolicy Bypass"
     resource_class: windows.medium
     steps:
       - checkout

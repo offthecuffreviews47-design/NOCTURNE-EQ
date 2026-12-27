@@ -702,7 +702,7 @@ void NocturneEQAudioProcessorEditor::updateResonancePanel() {
     }
 }
 void NocturneEQAudioProcessorEditor::addResonanceBands(bool selectedOnly) {
-    int made = 0;
+    int made = 0, firstCreatedBand = -1;
     const int count = processor.getResonanceCandidateCount();
     for (int i = 0; i < count; ++i) {
         if (selectedOnly && !resonanceSelections[(size_t)i].getToggleState()) continue;
@@ -724,10 +724,11 @@ void NocturneEQAudioProcessorEditor::addResonanceBands(bool selectedOnly) {
         set("slope", 0.0f);
         set("dynamic", 0.0f);
         set("enabled", 1.0f);
+        if (firstCreatedBand < 0) firstCreatedBand = freeBand;
         ++made;
     }
     if (made > 0) {
-        selectBand(0);
+        selectBand(firstCreatedBand);
         footer.setText("RESONANCE FINDER  |  " + juce::String(made) + " NOTCH BANDS ADDED", juce::dontSendNotification);
         graph.repaint();
     } else {

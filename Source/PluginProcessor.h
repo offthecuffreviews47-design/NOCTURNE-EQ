@@ -108,9 +108,9 @@ private:
     static constexpr int resonanceFftBins = 2049;
     std::atomic<bool> resonanceLearning{false}, resonanceResetRequested{false};
     std::array<float,resonanceFftBins> resonanceProminenceSum{};
-    std::array<float,resonancePeakSum{};
-    std::array<float,resonanceFrequencySum{};
-    std::array<float,resonanceQSum{};
+    std::array<float,resonanceFftBins> resonancePeakSum{};
+    std::array<float,resonanceFftBins> resonanceFrequencySum{};
+    std::array<float,resonanceFftBins> resonanceQSum{};
     std::array<int,resonanceFftBins> resonanceHitCount{};
     std::array<std::atomic<float>,resonanceCandidateCount> resonanceFrequencyPublished{};
     std::array<std::atomic<float>,resonanceCandidateCount> resonancePeakPublished{};

@@ -268,21 +268,13 @@ void NocturneEQAudioProcessor::analyseResonances() noexcept {
     }
     publishResonanceCandidates();
 
-    // Require two seconds of audio and three persistent candidates before
-    // completing early. A twelve-second ceiling prevents endless scans.
+    // Keep the scan running for a useful listening window. Do not stop as
+    // soon as a few peaks appear: transient notes and harmonics need time to
+    // separate from persistent resonances across the playing material.
     ++resonanceAnalysisFrames;
-    const int minimumFrames = juce::jmax(1, (int)std::ceil(currentSampleRate * 2.0 / 1024.0));
-    const int maximumFrames = juce::jmax(minimumFrames, (int)std::ceil(currentSampleRate * 12.0 / 1024.0));
-    int reliableCandidates = 0;
-    const int published = resonancePublishedCount.load(std::memory_order_relaxed);
-    for (int i = 0; i < published; ++i)
-        if (resonanceConfidencePublished[(size_t)i].load(std::memory_order_relaxed) >= 0.66f)
-            ++reliableCandidates;
-
-    if (resonanceAnalysisFrames >= minimumFrames && reliableCandidates >= 3) {
-        resonanceLearning.store(false, std::memory_order_relaxed);
-        resonanceAutoStopped.store(true, std::memory_order_relaxed);
-    } else if (resonanceAnalysisFrames >= maximumFrames) {
+    constexpr double scanDurationSeconds = 10.0;
+    const int maximumFrames = juce::jmax(1, (int)std::ceil(currentSampleRate * scanDurationSeconds / 1024.0));
+    if (resonanceAnalysisFrames >= maximumFrames) {
         resonanceLearning.store(false, std::memory_order_relaxed);
         resonanceAutoStopped.store(true, std::memory_order_relaxed);
     }

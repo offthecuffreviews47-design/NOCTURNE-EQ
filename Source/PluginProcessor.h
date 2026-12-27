@@ -51,6 +51,8 @@ public:
     int getResonanceCandidateCount() const noexcept { return resonancePublishedCount.load(std::memory_order_relaxed); }
     ResonanceCandidate getResonanceCandidate(int index) const noexcept;
     void clearResonanceCandidates() noexcept;
+    void setResonanceNotchPreview(int index, bool enabled) noexcept;
+    void setResonanceSolo(int index) noexcept;
     float getInputPeak() const noexcept { return inputPeak.load(std::memory_order_relaxed); }
     float getOutputPeak() const noexcept { return outputPeak.load(std::memory_order_relaxed); }
     float getInputChannelPeak(int channel) const noexcept { return inputChannelPeak[(size_t)juce::jlimit(0, 1, channel)].load(std::memory_order_relaxed); }
@@ -120,6 +122,10 @@ private:
     std::array<std::atomic<float>,resonanceCandidateCount> resonanceQPublished{};
     std::array<std::atomic<float>,resonanceCandidateCount> resonanceConfidencePublished{};
     std::atomic<int> resonancePublishedCount{0};
+    std::array<std::atomic<bool>, resonanceCandidateCount> resonancePreviewEnabled{};
+    std::atomic<int> resonanceSoloIndex{-1};
+    std::array<std::array<ChannelState, resonanceCandidateCount>, maxAudioChannels> resonancePreviewState{};
+    std::array<ChannelState, maxAudioChannels> resonanceSoloState{};
     static constexpr int linearPhaseTaps=513;
     juce::dsp::FFT linearFFT{10};
     std::array<float,2048> linearFFTBuffer{};

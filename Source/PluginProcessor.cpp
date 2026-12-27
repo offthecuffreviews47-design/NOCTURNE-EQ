@@ -140,10 +140,135 @@ void NocturneEQAudioProcessor::rebuildLinearPhaseKernel() noexcept {
  linearPhaseHistory={};linearPhaseWrite.fill(0);
  linearPhaseDirty.store(false,std::memory_order_relaxed);
 }
+void NocturneEQAudioProcessor::setResonanceLearning(bool enabled) noexcept {
+    if (enabled && !resonanceLearning.exchange(true, std::memory_order_relaxed))
+        resonanceResetRequested.store(true, std::memory_order_relaxed);
+    else if (!enabled)
+        resonanceLearning.store(false, std::memory_order_relaxed);
+}
+void NocturneEQAudioProcessor::clearResonanceCandidates() noexcept {
+    resonanceResetRequested.store(true, std::memory_order_relaxed);
+}
+NocturneEQAudioProcessor::ResonanceCandidate NocturneEQAudioProcessor::getResonanceCandidate(int index) const noexcept {
+    ResonanceCandidate result;
+    const int i = juce::jlimit(0, resonanceCandidateCount - 1, index);
+    result.frequencyHz = resonanceFrequencyPublished[(size_t)i].load(std::memory_order_relaxed);
+    result.peakDb = resonancePeakPublished[(size_t)i].load(std::memory_order_relaxed);
+    result.prominenceDb = resonanceProminencePublished[(size_t)i].load(std::memory_order_relaxed);
+    result.qEstimate = resonanceQPublished[(size_t)i].load(std::memory_order_relaxed);
+    result.confidence = resonanceConfidencePublished[(size_t)i].load(std::memory_order_relaxed);
+    return result;
+}
+void NocturneEQAudioProcessor::publishResonanceCandidates() noexcept {
+    struct Ranked { int bin = 0; float score = -1.0f; };
+    std::array<Ranked, resonanceCandidateCount> best{};
+    for (auto& item : best) item.score = -1.0f;
+    for (int bin = 3; bin < resonanceFftBins - 3; ++bin) {
+        const int hits = resonanceHitCount[(size_t)bin];
+        if (hits < 2) continue;
+        const float avgProminence = resonanceProminenceSum[(size_t)bin] / (float)hits;
+        const float score = avgProminence + 0.35f * juce::jmin(10.0f, (float)hits);
+        if (score <= best.back().score) continue;
+        Ranked candidate{bin, score};
+        int position = resonanceCandidateCount - 1;
+        while (position > 0 && score > best[(size_t)position - 1].score) {
+            best[(size_t)position] = best[(size_t)position - 1];
+            --position;
+        }
+        best[(size_t)position] = candidate;
+    }
+    int count = 0;
+    for (const auto& item : best) {
+        if (item.score < 0.0f) break;
+        const int bin = item.bin;
+        const int hits = resonanceHitCount[(size_t)bin];
+        const float divisor = (float)juce::jmax(1, hits);
+        resonanceFrequencyPublished[(size_t)count].store(resonanceFrequencySum[(size_t)bin] / divisor, std::memory_order_relaxed);
+        resonancePeakPublished[(size_t)count].store(resonancePeakSum[(size_t)bin] / divisor, std::memory_order_relaxed);
+        resonanceProminencePublished[(size_t)count].store(resonanceProminenceSum[(size_t)bin] / divisor, std::memory_order_relaxed);
+        resonanceQPublished[(size_t)count].store(resonanceQSum[(size_t)bin] / divisor, std::memory_order_relaxed);
+        resonanceConfidencePublished[(size_t)count].store(juce::jlimit(0.0f, 1.0f, (float)hits / 12.0f), std::memory_order_relaxed);
+        ++count;
+    }
+    resonancePublishedCount.store(count, std::memory_order_release);
+}
+void NocturneEQAudioProcessor::analyseResonances() noexcept {
+    if (!resonanceLearning.load(std::memory_order_relaxed)) return;
+    if (resonanceResetRequested.exchange(false, std::memory_order_relaxed)) {
+        resonanceProminenceSum.fill(0.0f);
+        resonancePeakSum.fill(0.0f);
+        resonanceFrequencySum.fill(0.0f);
+        resonanceQSum.fill(0.0f);
+        resonanceHitCount.fill(0);
+        resonancePublishedCount.store(0, std::memory_order_relaxed);
+    }
+
+    constexpr int fftSize = 4096;
+    constexpr int minBin = 5; // Avoid DC and unreliable sub-bass bins.
+    constexpr int shoulderNear = 2;
+    constexpr int shoulderFar = 9;
+    constexpr float minimumPeakDb = -72.0f;
+    constexpr float minimumProminenceDb = 4.5f;
+    const float binHz = (float)currentSampleRate / (float)fftSize;
+    std::array<float, resonanceFftBins> db{};
+    for (int bin = 0; bin < resonanceFftBins; ++bin) {
+        const float magnitude = fftBuffer[(size_t)bin] * (4.0f / (float)fftSize);
+        db[(size_t)bin] = juce::Decibels::gainToDecibels(magnitude, -120.0f);
+    }
+
+    for (int bin = minBin; bin < resonanceFftBins - shoulderFar - 1; ++bin) {
+        const float peakDb = db[(size_t)bin];
+        if (peakDb < minimumPeakDb || peakDb < db[(size_t)bin - 1] || peakDb <= db[(size_t)bin + 1])
+            continue;
+
+        float shoulderSum = 0.0f;
+        int shoulderCount = 0;
+        for (int offset = shoulderNear; offset <= shoulderFar; ++offset) {
+            shoulderSum += db[(size_t)(bin - offset)] + db[(size_t)(bin + offset)];
+            shoulderCount += 2;
+        }
+        const float localFloorDb = shoulderSum / (float)shoulderCount;
+        const float prominenceDb = peakDb - localFloorDb;
+        if (prominenceDb < minimumProminenceDb) continue;
+
+        // Parabolic interpolation in dB refines the FFT-bin estimate without
+        // adding another transform or allocating memory on the audio thread.
+        const float left = db[(size_t)bin - 1], centre = peakDb, right = db[(size_t)bin + 1];
+        const float curvature = left - 2.0f * centre + right;
+        const float offset = std::abs(curvature) > 1.0e-5f
+            ? juce::jlimit(-0.5f, 0.5f, 0.5f * (left - right) / curvature) : 0.0f;
+        const float frequency = ((float)bin + offset) * binHz;
+
+        const float halfProminenceLevel = localFloorDb + prominenceDb * 0.5f;
+        int leftBin = bin, rightBin = bin;
+        while (leftBin > 1 && db[(size_t)leftBin] > halfProminenceLevel && bin - leftBin < 48) --leftBin;
+        while (rightBin < resonanceFftBins - 1 && db[(size_t)rightBin] > halfProminenceLevel && rightBin - bin < 48) ++rightBin;
+        const float widthHz = (float)juce::jmax(1, rightBin - leftBin) * binHz;
+        const float qEstimate = juce::jlimit(0.5f, 18.0f, frequency / juce::jmax(binHz, widthHz));
+
+        // Merge small frame-to-frame FFT-bin shifts into one candidate.
+        int targetBin = bin;
+        for (int neighbour = juce::jmax(minBin, bin - 2); neighbour <= juce::jmin(resonanceFftBins - 1, bin + 2); ++neighbour)
+            if (resonanceHitCount[(size_t)neighbour] > 0 &&
+                resonanceProminenceSum[(size_t)neighbour] / (float)resonanceHitCount[(size_t)neighbour] > prominenceDb * 0.75f) {
+                targetBin = neighbour;
+                break;
+            }
+
+        auto index = (size_t)targetBin;
+        resonanceProminenceSum[index] += prominenceDb;
+        resonancePeakSum[index] += peakDb;
+        resonanceFrequencySum[index] += frequency;
+        resonanceQSum[index] += qEstimate;
+        resonanceHitCount[index] = juce::jmin(100000, resonanceHitCount[index] + 1);
+    }
+    publishResonanceCandidates();
+}
 void NocturneEQAudioProcessor::performAnalysis()noexcept{
  std::copy(analysisFifo.begin(),analysisFifo.end(),fftBuffer.begin());
  window.multiplyWithWindowingTable(fftBuffer.data(),4096);
  fft.performFrequencyOnlyForwardTransform(fftBuffer.data());
+ analyseResonances();
  for(int i=0;i<analyserBins;++i){
   const float magnitude=fftBuffer[(size_t)i]*(4.0f/4096.0f);
   const float db=juce::Decibels::gainToDecibels(magnitude, -120.0f);
@@ -230,7 +355,8 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
   inPeak=juce::jmax(leftInputPeak,rightInputPeak);
   inputChannelPeak[0].store(juce::jmax(leftInputPeak,inputChannelPeak[0].load(std::memory_order_relaxed)*0.88f),std::memory_order_relaxed);
   inputChannelPeak[1].store(juce::jmax(rightInputPeak,inputChannelPeak[1].load(std::memory_order_relaxed)*0.88f),std::memory_order_relaxed);
-  if(analyzerEnabled.load(std::memory_order_relaxed)&&analyzerMode==0)pushAnalyserSamples(left,right,n);
+  const bool resonanceLearningNow = resonanceLearning.load(std::memory_order_relaxed);
+  if(resonanceLearningNow || (analyzerEnabled.load(std::memory_order_relaxed)&&analyzerMode==0))pushAnalyserSamples(left,right,n);
   else if(analyzerEnabled.load(std::memory_order_relaxed)&&analyzerMode==2&&sidechainChannels>0)pushAnalyserSamples(sidechainBuffer.getReadPointer(0),sidechainChannels>1?sidechainBuffer.getReadPointer(1):nullptr,n);
  }
  // Convert to an orthonormal Mid/Side working pair before filtering.

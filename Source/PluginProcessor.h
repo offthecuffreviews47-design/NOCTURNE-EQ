@@ -47,6 +47,7 @@ public:
     float getResponseDbAt(float frequencyHz) const noexcept;
     void setResonanceLearning(bool enabled) noexcept;
     bool isResonanceLearning() const noexcept { return resonanceLearning.load(std::memory_order_relaxed); }
+    bool didResonanceLearningAutoStop() const noexcept { return resonanceAutoStopped.load(std::memory_order_relaxed); }
     int getResonanceCandidateCount() const noexcept { return resonancePublishedCount.load(std::memory_order_relaxed); }
     ResonanceCandidate getResonanceCandidate(int index) const noexcept;
     void clearResonanceCandidates() noexcept;
@@ -106,7 +107,8 @@ private:
     int analysisFifoIndex=0;
     std::array<std::atomic<float>,analyserBins> spectrum{};
     static constexpr int resonanceFftBins = 2049;
-    std::atomic<bool> resonanceLearning{false}, resonanceResetRequested{false};
+    std::atomic<bool> resonanceLearning{false}, resonanceResetRequested{false}, resonanceAutoStopped{false};
+    int resonanceAnalysisFrames = 0;
     std::array<float,resonanceFftBins> resonanceProminenceSum{};
     std::array<float,resonanceFftBins> resonancePeakSum{};
     std::array<float,resonanceFftBins> resonanceFrequencySum{};

@@ -485,14 +485,14 @@ void NocturneEQAudioProcessorEditor::resized(){
 
     // Learn sits immediately to the left of Spectrum and matches the
     // neighboring action buttons' 92 x 28 footprint.
-    learnButton.setBounds(b(145,196,92,28));
-    analyzer.setBounds(b(239,196,92,28));
-    freezeSpectrum.setBounds(b(333,196,92,28));
-    mixView.setBounds(b(427,196,92,28));
-    sketch.setBounds(b(521,196,92,28));
-    grabButton.setBounds(b(615,196,92,28));
-    captureReferenceButton.setBounds(b(709,196,92,28));
-    matchButton.setBounds(b(803,196,92,28));
+    learnButton.setBounds(b(112,196,92,28));
+    analyzer.setBounds(b(186,196,92,28));
+    freezeSpectrum.setBounds(b(282,196,92,28));
+    mixView.setBounds(b(378,196,92,28));
+    sketch.setBounds(b(474,196,92,28));
+    grabButton.setBounds(b(570,196,92,28));
+    captureReferenceButton.setBounds(b(666,196,92,28));
+    matchButton.setBounds(b(762,196,92,28));
 
     // Keep the graph bottom aligned with the existing selector row.
     graph.setBounds(b(110,232,820,192));

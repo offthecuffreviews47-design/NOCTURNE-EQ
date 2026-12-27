@@ -34,16 +34,34 @@ jobs:
           command: cmake --build build --config Release --parallel 3
 
       - run:
-          name: Verify and package plugin bundles
+          name: Verify, package plugin bundles and build macOS installer
           command: |
+            set -euo pipefail
             AU_PATH="build/NOCTURNE_EQ_artefacts/Release/AU/NOCTURNE EQ.component"
             VST3_PATH="build/NOCTURNE_EQ_artefacts/Release/VST3/NOCTURNE EQ.vst3"
             test -d "$AU_PATH"
             test -d "$VST3_PATH"
+
             ditto -c -k --sequesterRsrc --keepParent "$AU_PATH" "build/NOCTURNE-EQ-Intel-AU.zip"
             ditto -c -k --sequesterRsrc --keepParent "$VST3_PATH" "build/NOCTURNE-EQ-Intel-VST3.zip"
-            ls -lh build/NOCTURNE-EQ-Intel-*.zip
-            echo "AU and VST3 bundles were verified and packaged."
+
+            # Build a standard macOS component package. Its payload mirrors
+            # the system-wide AU and VST3 plugin locations.
+            STAGE="build/pkgroot"
+            mkdir -p "$STAGE/Library/Audio/Plug-Ins/Components" "$STAGE/Library/Audio/Plug-Ins/VST3"
+            ditto "$AU_PATH" "$STAGE/Library/Audio/Plug-Ins/Components/NOCTURNE EQ.component"
+            ditto "$VST3_PATH" "$STAGE/Library/Audio/Plug-Ins/VST3/NOCTURNE EQ.vst3"
+
+            pkgbuild \
+              --root "$STAGE" \
+              --identifier "com.offthecuffreviews.nocturneeq.pkg" \
+              --version "0.1.0" \
+              --install-location "/" \
+              "build/NOCTURNE-EQ-macOS-Intel.pkg"
+
+            pkgutil --check-signature "build/NOCTURNE-EQ-macOS-Intel.pkg" || true
+            ls -lh build/NOCTURNE-EQ-macOS-Intel.pkg build/NOCTURNE-EQ-Intel-*.zip
+            echo "AU, VST3 and the macOS installer package were created."
 
       - store_artifacts:
           path: build/NOCTURNE-EQ-Intel-AU.zip
@@ -52,6 +70,10 @@ jobs:
       - store_artifacts:
           path: build/NOCTURNE-EQ-Intel-VST3.zip
           destination: NOCTURNE-EQ-Intel-VST3.zip
+
+      - store_artifacts:
+          path: build/NOCTURNE-EQ-macOS-Intel.pkg
+          destination: NOCTURNE-EQ-macOS-Intel.pkg
 
 workflows:
   build-intel-plugin:

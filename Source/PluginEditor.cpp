@@ -664,17 +664,21 @@ void NocturneEQAudioProcessorEditor::matchSpectrum(){
 }
 void NocturneEQAudioProcessorEditor::updateResonancePanel() {
     const int count = processor.getResonanceCandidateCount();
-    if (!resonancePanelDismissed && (count > 0 || processor.isResonanceLearning() || processor.didResonanceLearningAutoStop())) {
+    if (!resonancePanelDismissed && (resonancePanelVisible || count > 0 || processor.isResonanceLearning() || processor.didResonanceLearningAutoStop())) {
         resonancePanelVisible = true;
         graph.setVisible(false);
         resonanceTitle.setVisible(true);
         resonanceAddSelected.setVisible(count > 0);
         resonanceAddAll.setVisible(count > 0);
         resonanceClose.setVisible(true);
+        const bool noInput = processor.getInputPeak() < 0.0001f;
         resonanceTitle.setButtonText(processor.isResonanceLearning()
             ? "RESONANCE FINDER  |  ANALYZING  |  " + juce::String(count) + " FOUND"
             : (count > 0 ? "RESONANCE FINDER  |  " + juce::String(count) + " CANDIDATES"
-                         : "RESONANCE FINDER  |  NO CLEAR RESONANCES FOUND"));
+               : (processor.didResonanceLearningAutoStop()
+                    ? (noInput ? "NO INPUT SIGNAL  |  CHECK PLAYBACK / ROUTING"
+                               : "SCAN COMPLETE  |  NO CLEAR RESONANCES FOUND")
+                    : "SCAN STOPPED  |  NO CANDIDATES FOUND")));
         for (int i = 0; i < NocturneEQAudioProcessor::resonanceCandidateCount; ++i) {
             const bool available = i < count;
             auto& label = resonanceLabels[(size_t)i];
@@ -686,7 +690,8 @@ void NocturneEQAudioProcessorEditor::updateResonancePanel() {
                 const auto candidate = processor.getResonanceCandidate(i);
                 label.setText(juce::String(i + 1) + ".  " + juce::String(candidate.frequencyHz, 1)
                     + " Hz   |   Q " + juce::String(candidate.qEstimate, 2)
-                    + "   |   +" + juce::String(candidate.prominenceDb, 1) + " dB",
+                    + "   |   +" + juce::String(candidate.prominenceDb, 1) + " dB"
+                    + "   |   " + juce::String(juce::roundToInt(candidate.confidence * 100.0f)) + "%",
                     juce::dontSendNotification);
             } else {
                 label.setText(processor.isResonanceLearning() ? "Listening for persistent peaks..." : "",
@@ -749,7 +754,7 @@ void NocturneEQAudioProcessorEditor::timerCallback(){
             footer.setText("NOCTURNE EQ  |  48-BAND PARAMETRIC ENGINE",juce::dontSendNotification);
         }
     }
-    if (processor.isResonanceLearning() || processor.getResonanceCandidateCount() > 0 || processor.didResonanceLearningAutoStop()) updateResonancePanel();
+    if (resonancePanelVisible || processor.isResonanceLearning() || processor.getResonanceCandidateCount() > 0 || processor.didResonanceLearningAutoStop()) updateResonancePanel();
     if(learnButton.getToggleState()!=processor.isResonanceLearning())
         learnButton.setToggleState(processor.isResonanceLearning(),juce::dontSendNotification);
     if(++historyTick>=12){historyTick=0;const auto state=processor.parameters.copyState();const auto xml=state.toXmlString();if(xml!=lastStateXml){auto previousXml=juce::XmlDocument::parse(lastStateXml);if(previousXml)undoStates.push_back(juce::ValueTree::fromXml(*previousXml));if(undoStates.size()>80)undoStates.erase(undoStates.begin());redoStates.clear();lastStateXml=xml;}}

@@ -53,7 +53,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::cr
 }
 NocturneEQAudioProcessor::~NocturneEQAudioProcessor(){ NocturneMixRegistry::unregisterInstance(mixHandle); }
 void NocturneEQAudioProcessor::prepareToPlay(double sr,int){
- currentSampleRate=sr; analysisFifoIndex=0; analysisFifo.fill(0); fftBuffer.fill(0);linearPhaseHistory={};linearPhaseWrite.fill(0);linearPhaseDirty.store(true,std::memory_order_relaxed);lastPhaseMode=-1;
+ currentSampleRate=sr; analysisFifoIndex=0; analysisFifo.fill(0); fftBuffer.fill(0); resonanceSoloIndex.store(-1,std::memory_order_relaxed); for(auto& row:resonancePreviewState)for(auto& state:row)state.reset(); for(auto& state:resonanceSoloState)state.reset();linearPhaseHistory={};linearPhaseWrite.fill(0);linearPhaseDirty.store(true,std::memory_order_relaxed);lastPhaseMode=-1;
  for(auto& b:bands){ for(auto& channel:b.stageState)for(auto& s:channel)s.reset(); b.detectorEnvelope.fill(0.0f); for(auto& s:b.detectorState)s.reset(); b.lastFrequency=-1; b.wasEnabled=false; }
 }
 void NocturneEQAudioProcessor::releaseResources(){for(auto& b:bands)for(auto& channel:b.stageState)for(auto& s:channel)s.reset();}
@@ -151,6 +151,15 @@ void NocturneEQAudioProcessor::setResonanceLearning(bool enabled) noexcept {
 void NocturneEQAudioProcessor::clearResonanceCandidates() noexcept {
     resonancePublishedCount.store(0, std::memory_order_release);
     resonanceResetRequested.store(true, std::memory_order_relaxed);
+    resonanceSoloIndex.store(-1, std::memory_order_relaxed);
+    for (auto& enabled : resonancePreviewEnabled) enabled.store(false, std::memory_order_relaxed);
+}
+void NocturneEQAudioProcessor::setResonanceNotchPreview(int index, bool enabled) noexcept {
+    if (index >= 0 && index < resonanceCandidateCount)
+        resonancePreviewEnabled[(size_t)index].store(enabled, std::memory_order_relaxed);
+}
+void NocturneEQAudioProcessor::setResonanceSolo(int index) noexcept {
+    resonanceSoloIndex.store(index >= 0 && index < resonanceCandidateCount ? index : -1, std::memory_order_relaxed);
 }
 NocturneEQAudioProcessor::ResonanceCandidate NocturneEQAudioProcessor::getResonanceCandidate(int index) const noexcept {
     ResonanceCandidate result;
@@ -399,6 +408,37 @@ void NocturneEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juc
    }
    if(!bypassed&&currentPhaseMode==1){auto& history=linearPhaseHistory[(size_t)ch];int& write=linearPhaseWrite[(size_t)ch];history[(size_t)write]=x;float y=0.0f;for(int tap=0;tap<linearPhaseTaps;++tap){int index=write-tap;if(index<0)index+=linearPhaseTaps;y+=linearPhaseKernel[(size_t)tap]*history[(size_t)index];}x=y;write=(write+1)%linearPhaseTaps;}
    d[i]=x*outGain;
+  }
+ }
+ // Resonance audition is temporary post-EQ monitoring; it never writes saved EQ parameters.
+ const int soloCandidate = resonanceSoloIndex.load(std::memory_order_relaxed);
+ if (channels > 0 && (soloCandidate >= 0 || !bypassed)) {
+  std::array<Coefficients, resonanceCandidateCount> notchCoefficients{};
+  std::array<bool, resonanceCandidateCount> notchActive{};
+  const int candidateCount = getResonanceCandidateCount();
+  for (int candidate = 0; candidate < candidateCount; ++candidate) {
+   if (!resonancePreviewEnabled[(size_t)candidate].load(std::memory_order_relaxed)) continue;
+   const auto found = getResonanceCandidate(candidate);
+   notchActive[(size_t)candidate] = true;
+   notchCoefficients[(size_t)candidate] = makeCoefficients(currentSampleRate, found.frequencyHz, 0.0f, found.qEstimate, 5);
+  }
+  Coefficients soloCoefficients{};
+  if (soloCandidate >= 0 && soloCandidate < candidateCount) {
+   const auto found = getResonanceCandidate(soloCandidate);
+   soloCoefficients = makeCoefficients(currentSampleRate, found.frequencyHz, 0.0f, found.qEstimate, 6);
+  }
+  for (int ch = 0; ch < channels; ++ch) {
+   auto* samples = mainOutputBuffer.getWritePointer(ch);
+   for (int sample = 0; sample < n; ++sample) {
+    float value = samples[sample];
+    if (soloCandidate >= 0 && soloCandidate < candidateCount)
+     value = resonanceSoloState[(size_t)ch].process(value, soloCoefficients);
+    else
+     for (int candidate = 0; candidate < candidateCount; ++candidate)
+      if (notchActive[(size_t)candidate])
+       value = resonancePreviewState[(size_t)ch][(size_t)candidate].process(value, notchCoefficients[(size_t)candidate]);
+    samples[sample] = value;
+   }
   }
  }
  // Return Mid/Side processing to stereo Left/Right.

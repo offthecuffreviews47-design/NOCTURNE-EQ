@@ -491,6 +491,13 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     g.drawText("OUT",outX-2.0f,meterTop-13.0f,20.0f,10.0f,juce::Justification::centred);
 }
 void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
+    if (resonancePanelVisible) {
+        auto panelBounds = juce::Rectangle<float>(110.0f, 204.0f, 820.0f, 220.0f);
+        g.setColour(juce::Colour(0xf20b0811));
+        g.fillRoundedRectangle(panelBounds, 10.0f);
+        g.setColour(juce::Colour(0xff8e62b5).withAlpha(0.65f));
+        g.drawRoundedRectangle(panelBounds, 10.0f, 1.0f);
+    }
     g.fillAll(juce::Colour(0xff050509));
     if(backgroundImage.isValid()) {
         constexpr float designW=1040.0f,designH=720.0f;
@@ -680,7 +687,6 @@ void NocturneEQAudioProcessorEditor::updateResonancePanel() {
                               juce::dontSendNotification);
             }
         }
-        resized();
     }
 }
 void NocturneEQAudioProcessorEditor::addResonanceBands(bool selectedOnly) {

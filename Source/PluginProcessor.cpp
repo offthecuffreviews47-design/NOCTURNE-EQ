@@ -163,34 +163,73 @@ NocturneEQAudioProcessor::ResonanceCandidate NocturneEQAudioProcessor::getResona
     return result;
 }
 void NocturneEQAudioProcessor::publishResonanceCandidates() noexcept {
-    struct Ranked { int bin = 0; float score = -1.0f; };
-    // Keep the strongest persistent peak in each broad frequency region so
-    // the helper can create a balanced four-band starting point.
-    std::array<Ranked, resonanceCandidateCount> best{};
-    for (auto& item : best) item.score = -1.0f;
+    struct Ranked { int bin = -1; float score = -1.0f; };
+    std::array<Ranked, resonanceCandidateCount> selected{};
+
     const float binHz = (float)currentSampleRate / 4096.0f;
-    for (int bin = 2; bin < resonanceFftBins - 3; ++bin) {
-        const int hits = resonanceHitCount[(size_t)bin];
-        if (hits < 2) continue;
-        const float frequency = (float)bin * binHz;
-        if (frequency < 20.0f || frequency > 20000.0f) continue;
-        const int region = frequency < 120.0f ? 0 : (frequency < 500.0f ? 1 : (frequency < 4000.0f ? 2 : 3));
-        const float avgProminence = resonanceProminenceSum[(size_t)bin] / (float)hits;
-        const float score = avgProminence + 0.35f * juce::jmin(10.0f, (float)hits);
-        if (score > best[(size_t)region].score)
-            best[(size_t)region] = {bin, score};
+    const int minimumHits = juce::jmax(3, resonanceAnalysisFrames / 40);
+    const float expectedPersistentHits = juce::jmax((float)minimumHits,
+                                                     (float)resonanceAnalysisFrames * 0.08f);
+
+    // Select the four strongest distinct peaks from the complete spectrum.
+    // Unlike the previous one-per-frequency-region rule, this lets the
+    // analyzed source determine where all four bands are placed.
+    for (int slot = 0; slot < resonanceCandidateCount; ++slot) {
+        int bestBin = -1;
+        float bestScore = -1.0f;
+
+        for (int bin = 2; bin < resonanceFftBins - 3; ++bin) {
+            const int hits = resonanceHitCount[(size_t)bin];
+            if (hits < minimumHits) continue;
+
+            const float frequency = (float)bin * binHz;
+            if (frequency < 20.0f || frequency > 20000.0f) continue;
+
+            bool tooClose = false;
+            for (int prior = 0; prior < slot; ++prior) {
+                const int priorBin = selected[(size_t)prior].bin;
+                if (priorBin < 0) continue;
+                const float priorFrequency = (float)priorBin * binHz;
+                // Keep candidates at least about 1/6 octave apart so one
+                // broad peak cannot generate several almost-identical bands.
+                if (std::abs(std::log2(frequency / priorFrequency)) < 0.16f) {
+                    tooClose = true;
+                    break;
+                }
+            }
+            if (tooClose) continue;
+
+            const float averageProminence =
+                resonanceProminenceSum[(size_t)bin] / (float)hits;
+            const float persistence = juce::jlimit(
+                0.0f, 1.0f, (float)hits / expectedPersistentHits);
+            const float score = averageProminence * (0.35f + 0.65f * persistence);
+            if (score > bestScore) {
+                bestScore = score;
+                bestBin = bin;
+            }
+        }
+
+        if (bestBin >= 0) selected[(size_t)slot] = {bestBin, bestScore};
     }
+
     int count = 0;
-    for (const auto& item : best) {
-        if (item.score < 0.0f) continue;
+    for (const auto& item : selected) {
+        if (item.bin < 0) continue;
         const int bin = item.bin;
         const int hits = resonanceHitCount[(size_t)bin];
         const float divisor = (float)juce::jmax(1, hits);
-        resonanceFrequencyPublished[(size_t)count].store(resonanceFrequencySum[(size_t)bin] / divisor, std::memory_order_relaxed);
-        resonancePeakPublished[(size_t)count].store(resonancePeakSum[(size_t)bin] / divisor, std::memory_order_relaxed);
-        resonanceProminencePublished[(size_t)count].store(resonanceProminenceSum[(size_t)bin] / divisor, std::memory_order_relaxed);
-        resonanceQPublished[(size_t)count].store(resonanceQSum[(size_t)bin] / divisor, std::memory_order_relaxed);
-        resonanceConfidencePublished[(size_t)count].store(juce::jlimit(0.0f, 1.0f, (float)hits / 12.0f), std::memory_order_relaxed);
+        resonanceFrequencyPublished[(size_t)count].store(
+            resonanceFrequencySum[(size_t)bin] / divisor, std::memory_order_relaxed);
+        resonancePeakPublished[(size_t)count].store(
+            resonancePeakSum[(size_t)bin] / divisor, std::memory_order_relaxed);
+        resonanceProminencePublished[(size_t)count].store(
+            resonanceProminenceSum[(size_t)bin] / divisor, std::memory_order_relaxed);
+        resonanceQPublished[(size_t)count].store(
+            resonanceQSum[(size_t)bin] / divisor, std::memory_order_relaxed);
+        resonanceConfidencePublished[(size_t)count].store(
+            juce::jlimit(0.0f, 1.0f, (float)hits / expectedPersistentHits),
+            std::memory_order_relaxed);
         ++count;
     }
     resonancePublishedCount.store(count, std::memory_order_release);

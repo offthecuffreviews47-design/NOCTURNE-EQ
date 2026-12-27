@@ -68,7 +68,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     mixView.setButtonText("MIX VIEW");mixView.setColour(juce::ToggleButton::textColourId,text);mixView.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(mixView);
     sketch.setButtonText("EQ SKETCH");sketch.setColour(juce::ToggleButton::textColourId,text);sketch.setColour(juce::ToggleButton::tickColourId,violet);sketch.setTooltip("Draw an EQ response directly on the graph and convert it into editable parametric bands.");addAndMakeVisible(sketch);
     freezeSpectrum.setButtonText("FREEZE");freezeSpectrum.setColour(juce::ToggleButton::textColourId,text);freezeSpectrum.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(freezeSpectrum);
-    learnButton.setTooltip("Listen to the incoming audio and identify persistent, unusually prominent frequency peaks. Press again to stop learning.");
+    learnButton.setTooltip("Start playback to scan automatically. Learning completes after persistent candidates are found, or after a 12-second maximum scan. You can also stop manually.");
     learnButton.setClickingTogglesState(true);
     learnButton.setColour(juce::TextButton::buttonColourId,juce::Colour(0xff39244a));
     learnButton.setColour(juce::TextButton::textColourOffId,juce::Colour(0xffffeaff));
@@ -562,10 +562,17 @@ void NocturneEQAudioProcessorEditor::timerCallback(){
         footer.setText("RESONANCE SCAN  |  LISTENING  |  "+juce::String(processor.getResonanceCandidateCount())+" CANDIDATES",juce::dontSendNotification);
     } else {
         learnButton.setButtonText("LEARN");
-        if(processor.getResonanceCandidateCount()>0)
+        if(processor.didResonanceLearningAutoStop()) {
+            const int found = processor.getResonanceCandidateCount();
+            footer.setText(found > 0
+                ? "SCAN COMPLETE  |  "+juce::String(found)+" CANDIDATES FOUND"
+                : "SCAN COMPLETE  |  NO CLEAR RESONANCES FOUND",
+                juce::dontSendNotification);
+        } else if(processor.getResonanceCandidateCount()>0) {
             footer.setText("RESONANCE SCAN  |  "+juce::String(processor.getResonanceCandidateCount())+" CANDIDATES FOUND",juce::dontSendNotification);
-        else if(footer.getText().startsWith("RESONANCE SCAN"))
+        } else if(footer.getText().startsWith("RESONANCE SCAN")) {
             footer.setText("NOCTURNE EQ  |  48-BAND PARAMETRIC ENGINE",juce::dontSendNotification);
+        }
     }
     if(learnButton.getToggleState()!=processor.isResonanceLearning())
         learnButton.setToggleState(processor.isResonanceLearning(),juce::dontSendNotification);

@@ -75,6 +75,61 @@ jobs:
           path: build/NOCTURNE-EQ-macOS-Intel.pkg
           destination: NOCTURNE-EQ-macOS-Intel.pkg
 
+  build-windows-x64:
+    windows:
+      version: "2022.10.1"
+    resource_class: windows.medium
+    steps:
+      - checkout
+
+      - run:
+          name: Install CMake and Inno Setup
+          shell: powershell.exe -ExecutionPolicy Bypass
+          command: |
+            choco install cmake --yes --no-progress
+            choco install innosetup --yes --no-progress
+
+      - run:
+          name: Verify Windows build tools
+          shell: powershell.exe -ExecutionPolicy Bypass
+          command: |
+            cmake --version
+            & "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" /?
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup compiler is unavailable." }
+
+      - run:
+          name: Configure Windows x64 Release build
+          shell: powershell.exe -ExecutionPolicy Bypass
+          command: |
+            cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+            if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed." }
+
+      - run:
+          name: Build Windows VST3
+          shell: powershell.exe -ExecutionPolicy Bypass
+          command: |
+            cmake --build build --config Release --target NOCTURNE_EQ_VST3 --parallel 3
+            if ($LASTEXITCODE -ne 0) { throw "Windows VST3 build failed." }
+
+      - run:
+          name: Verify VST3 and create EXE installer
+          shell: powershell.exe -ExecutionPolicy Bypass
+          command: |
+            $vst3 = "build\\NOCTURNE_EQ_artefacts\\Release\\VST3\\NOCTURNE EQ.vst3"
+            if (!(Test-Path $vst3 -PathType Container)) { throw "VST3 bundle was not produced: $vst3" }
+            & "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" /Qp "installer\\windows\\NOCTURNE-EQ.iss"
+            if ($LASTEXITCODE -ne 0) { throw "Windows installer compilation failed." }
+            if (!(Test-Path "build\\NOCTURNE-EQ-Windows-x64-Setup.exe")) { throw "EXE installer was not produced." }
+            Get-Item "build\\NOCTURNE-EQ-Windows-x64-Setup.exe" | Format-List Name,Length
+
+      - store_artifacts:
+          path: build/NOCTURNE_EQ_artefacts/Release/VST3/NOCTURNE EQ.vst3
+          destination: NOCTURNE-EQ-Windows-x64-VST3
+
+      - store_artifacts:
+          path: build/NOCTURNE-EQ-Windows-x64-Setup.exe
+          destination: NOCTURNE-EQ-Windows-x64-Setup.exe
+
 workflows:
   build-intel-plugin:
     jobs:

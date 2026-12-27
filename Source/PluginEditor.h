@@ -136,6 +136,6 @@ private:
     std::array<float, NocturneEQAudioProcessor::analyserBins> grabbedSpectrum{};
     std::array<float, NocturneEQAudioProcessor::analyserBins> peakHold{};
     int selected = 0, resonanceSolo = -1;
-    bool resonancePanelVisible = false;
+    bool resonancePanelVisible = false, resonancePanelDismissed = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessorEditor)
 };

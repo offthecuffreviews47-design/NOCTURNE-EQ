@@ -2,7 +2,7 @@
 #define MyAppName "NOCTURNE EQ"
 #define MyAppVersion "0.1.0"
 #define MyAppPublisher "NOCTURNE FX"
-#define MyVst3Path "build\NOCTURNE_EQ_artefacts\Release\VST3\NOCTURNE EQ.vst3"
+#define MyVst3Path "..\..\build\NOCTURNE_EQ_artefacts\Release\VST3\NOCTURNE EQ.vst3"
 
 [Setup]
 AppId={{B8BCE47C-7A6A-4E2A-8D9A-3F1D6D4B6E21}

@@ -68,100 +68,23 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     mixView.setButtonText("MIX VIEW");mixView.setColour(juce::ToggleButton::textColourId,text);mixView.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(mixView);
     sketch.setButtonText("EQ SKETCH");sketch.setColour(juce::ToggleButton::textColourId,text);sketch.setColour(juce::ToggleButton::tickColourId,violet);sketch.setTooltip("Draw an EQ response directly on the graph and convert it into editable parametric bands.");addAndMakeVisible(sketch);
     freezeSpectrum.setButtonText("FREEZE");freezeSpectrum.setColour(juce::ToggleButton::textColourId,text);freezeSpectrum.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(freezeSpectrum);
-    learnButton.setTooltip("Start playback and let the analyzer listen for 10 seconds. You can stop the scan manually at any time.");
+    learnButton.setTooltip("Analyze incoming audio during DAW playback and create up to four editable notch bands on the EQ graph.");
     learnButton.setClickingTogglesState(true);
     learnButton.setColour(juce::TextButton::buttonColourId,juce::Colour(0xff39244a));
     learnButton.setColour(juce::TextButton::textColourOffId,juce::Colour(0xffffeaff));
     learnButton.onClick=[this]{
         const bool learning=learnButton.getToggleState();
         if (learning) {
-            resonancePanelDismissed = false;
             processor.clearResonanceCandidates();
-            resonanceSolo = -1;
-            processor.setResonanceSolo(-1);
-            for (int i = 0; i < NocturneEQAudioProcessor::resonanceCandidateCount; ++i) {
-                processor.setResonanceNotchPreview(i, false);
-                resonanceNotchButtons[(size_t)i].setToggleState(false, juce::dontSendNotification);
-                resonanceNotchButtons[(size_t)i].setButtonText("A/B OFF");
-                resonanceSelections[(size_t)i].setToggleState(false, juce::dontSendNotification);
-            }
+            learningWasActive=true;
         }
         processor.setResonanceLearning(learning);
         learnButton.setButtonText(learning?"STOP LEARN":"LEARN");
-        footer.setText(learning?"RESONANCE SCAN  |  LISTENING...":"NOCTURNE EQ  |  48-BAND PARAMETRIC ENGINE",juce::dontSendNotification);
-        if (learning) updateResonancePanel();
+        footer.setText(learning?"AI EQ LEARN  |  LISTENING...":"AI EQ LEARN  |  FINISHING ANALYSIS...",juce::dontSendNotification);
+        graph.setVisible(true);
+        graph.repaint();
     };
     addAndMakeVisible(learnButton);
-    // Compact candidate-results overlay occupying the graph footprint.
-    resonanceTitle.setButtonText("RESONANCE FINDER");
-    resonanceTitle.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff251a31));
-    resonanceTitle.setColour(juce::TextButton::textColourOffId, violetBright);
-    addAndMakeVisible(resonanceTitle);
-    for (int i = 0; i < NocturneEQAudioProcessor::resonanceCandidateCount; ++i) {
-        auto& label = resonanceLabels[(size_t)i];
-        label.setColour(juce::Label::textColourId, text);
-        label.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::bold)));
-        label.setText("", juce::dontSendNotification);
-        addAndMakeVisible(label);
-        auto& select = resonanceSelections[(size_t)i];
-        select.setButtonText("USE");
-        select.setColour(juce::ToggleButton::textColourId, text);
-        addAndMakeVisible(select);
-        auto& notch = resonanceNotchButtons[(size_t)i];
-        notch.setButtonText("A/B OFF");
-        notch.setClickingTogglesState(true);
-        notch.setTooltip("Toggle this candidate's notch cut while hearing the full mix.");
-        addAndMakeVisible(notch);
-        auto& solo = resonanceSoloButtons[(size_t)i];
-        solo.setButtonText("SOLO");
-        solo.setTooltip("Audition only this candidate's frequency band.");
-        addAndMakeVisible(solo);
-        notch.onClick = [this, i] {
-            processor.setResonanceNotchPreview(i, resonanceNotchButtons[(size_t)i].getToggleState());
-            resonanceNotchButtons[(size_t)i].setButtonText(resonanceNotchButtons[(size_t)i].getToggleState() ? "A/B ON" : "A/B OFF");
-        };
-        solo.onClick = [this, i] {
-            resonanceSolo = resonanceSolo == i ? -1 : i;
-            processor.setResonanceSolo(resonanceSolo);
-            for (int row = 0; row < NocturneEQAudioProcessor::resonanceCandidateCount; ++row)
-                resonanceSoloButtons[(size_t)row].setButtonText(resonanceSolo == row ? "STOP" : "SOLO");
-        };
-    }
-    for (auto* button : {&resonanceAddSelected, &resonanceAddAll, &resonanceClose}) {
-        button->setColour(juce::TextButton::buttonColourId, panel2);
-        button->setColour(juce::TextButton::textColourOffId, text);
-        addAndMakeVisible(*button);
-    }
-    resonanceAddSelected.setButtonText("ADD SELECTED");
-    resonanceAddAll.setButtonText("ADD ALL");
-    resonanceClose.setButtonText("HIDE RESULTS");
-    resonanceAddSelected.onClick = [this] { addResonanceBands(true); };
-    resonanceAddAll.onClick = [this] { addResonanceBands(false); };
-    resonanceClose.onClick = [this] {
-        resonancePanelVisible = false;
-        resonancePanelDismissed = true;
-        graph.setVisible(true);
-        for (int i = 0; i < NocturneEQAudioProcessor::resonanceCandidateCount; ++i) {
-            resonanceLabels[(size_t)i].setVisible(false);
-            resonanceSelections[(size_t)i].setVisible(false);
-            resonanceNotchButtons[(size_t)i].setVisible(false);
-            resonanceSoloButtons[(size_t)i].setVisible(false);
-        }
-        resonanceTitle.setVisible(false); resonanceAddSelected.setVisible(false);
-        resonanceAddAll.setVisible(false); resonanceClose.setVisible(false);
-    };
-    std::array<juce::Component*, 4 + NocturneEQAudioProcessor::resonanceCandidateCount * 4> resonanceComponents{};
-    resonanceComponents[0] = &resonanceTitle;
-    resonanceComponents[1] = &resonanceAddSelected;
-    resonanceComponents[2] = &resonanceAddAll;
-    resonanceComponents[3] = &resonanceClose;
-    for (int i = 0; i < NocturneEQAudioProcessor::resonanceCandidateCount; ++i) {
-        resonanceComponents[(size_t)(4 + i * 4)] = &resonanceLabels[(size_t)i];
-        resonanceComponents[(size_t)(5 + i * 4)] = &resonanceSelections[(size_t)i];
-        resonanceComponents[(size_t)(6 + i * 4)] = &resonanceNotchButtons[(size_t)i];
-        resonanceComponents[(size_t)(7 + i * 4)] = &resonanceSoloButtons[(size_t)i];
-    }
-    for (auto* component : resonanceComponents) component->setVisible(false);
     for(auto* b:{&addButton,&deleteButton,&resetButton,&abButton,&grabButton,&captureReferenceButton,&matchButton,&undoButton,&redoButton}){b->setColour(juce::TextButton::buttonColourId,panel2);b->setColour(juce::TextButton::textColourOffId,text);addAndMakeVisible(*b);}
     grabButton.setTooltip("Capture the current spectrum as a reference trace. The live analyzer remains visible and no EQ settings are changed.");captureReferenceButton.setTooltip("Capture the current spectrum as the EQ Match reference.");matchButton.setTooltip("Create EQ bands that move the current spectrum toward the captured reference.");
     grabButton.setClickingTogglesState(true);
@@ -517,17 +440,6 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
         g.setColour(juce::Colour(0xffc19ae4).withAlpha(0.16f));
         g.drawRoundedRectangle(workSurface, 12.0f * scale, 1.0f * scale);
     }
-    if (resonancePanelVisible) {
-        constexpr float designW = 1040.0f, designH = 720.0f;
-        const float scale = juce::jmin((float)getWidth()/designW, (float)getHeight()/designH);
-        const float ox = ((float)getWidth() - designW*scale) * 0.5f;
-        const float oy = ((float)getHeight() - designH*scale) * 0.5f;
-        auto panelBounds = juce::Rectangle<float>(ox + 110.0f*scale, oy + 204.0f*scale, 820.0f*scale, 220.0f*scale);
-        g.setColour(juce::Colour(0xf20b0811));
-        g.fillRoundedRectangle(panelBounds, 10.0f*scale);
-        g.setColour(juce::Colour(0xff8e62b5).withAlpha(0.65f));
-        g.drawRoundedRectangle(panelBounds, 10.0f*scale, 1.0f*scale);
-    }
     g.setColour(juce::Colour(0xff59416b).withAlpha(0.48f));
     g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(5.0f),10.0f,1.0f);
 }
@@ -565,21 +477,6 @@ void NocturneEQAudioProcessorEditor::resized(){
     // The graph is moved down and made a little shorter to protect the
     // selector, dial and footer rows from crowding.
     graph.setBounds(b(110,204,820,220));
-    resonanceTitle.setBounds(b(110,204,820,25));
-    const int rowY = 232, rowH = 27;
-    for (int i = 0; i < NocturneEQAudioProcessor::resonanceCandidateCount; ++i) {
-        const int column = i / 6, row = i % 6;
-        const int x = 116 + column * 410, y = rowY + row * rowH;
-        resonanceLabels[(size_t)i].setBounds(b(x,y,205,23));
-        resonanceSelections[(size_t)i].setBounds(b(x+207,y,48,23));
-        resonanceNotchButtons[(size_t)i].setBounds(b(x+258,y,72,23));
-        resonanceSoloButtons[(size_t)i].setBounds(b(x+333,y,68,23));
-    }
-    resonanceAddSelected.setBounds(b(430,397,125,25));
-    resonanceAddAll.setBounds(b(562,397,90,25));
-    resonanceClose.setBounds(b(659,397,130,25));
-
-
     // Center the band/filter selectors directly beneath the graph.
     auto selectors=b(204,432,632,32);
     bandLabel.setBounds(selectors.removeFromLeft(66).reduced(2,2));
@@ -662,55 +559,18 @@ void NocturneEQAudioProcessorEditor::matchSpectrum(){
     }
     graph.repaint();
 }
-void NocturneEQAudioProcessorEditor::updateResonancePanel() {
+int NocturneEQAudioProcessorEditor::applyLearnedBands() {
+    int made = 0;
+    int firstCreatedBand = -1;
     const int count = processor.getResonanceCandidateCount();
-    if (!resonancePanelDismissed && (resonancePanelVisible || count > 0 || processor.isResonanceLearning() || processor.didResonanceLearningAutoStop())) {
-        resonancePanelVisible = true;
-        graph.setVisible(false);
-        resonanceTitle.setVisible(true);
-        resonanceAddSelected.setVisible(count > 0);
-        resonanceAddAll.setVisible(count > 0);
-        resonanceClose.setVisible(true);
-        const bool noInput = processor.getInputPeak() < 0.0001f;
-        resonanceTitle.setButtonText(processor.isResonanceLearning()
-            ? "RESONANCE FINDER  |  ANALYZING  |  " + juce::String(count) + " FOUND"
-            : (count > 0 ? "RESONANCE FINDER  |  " + juce::String(count) + " CANDIDATES"
-               : (processor.didResonanceLearningAutoStop()
-                    ? (noInput ? "NO INPUT SIGNAL  |  CHECK PLAYBACK / ROUTING"
-                               : "SCAN COMPLETE  |  NO CLEAR RESONANCES FOUND")
-                    : "SCAN STOPPED  |  NO CANDIDATES FOUND")));
-        for (int i = 0; i < NocturneEQAudioProcessor::resonanceCandidateCount; ++i) {
-            const bool available = i < count;
-            auto& label = resonanceLabels[(size_t)i];
-            label.setVisible(true);
-            resonanceSelections[(size_t)i].setVisible(available);
-            resonanceNotchButtons[(size_t)i].setVisible(available);
-            resonanceSoloButtons[(size_t)i].setVisible(available);
-            if (available) {
-                const auto candidate = processor.getResonanceCandidate(i);
-                label.setText(juce::String(i + 1) + ".  " + juce::String(candidate.frequencyHz, 1)
-                    + " Hz   |   Q " + juce::String(candidate.qEstimate, 2)
-                    + "   |   +" + juce::String(candidate.prominenceDb, 1) + " dB"
-                    + "   |   " + juce::String(juce::roundToInt(candidate.confidence * 100.0f)) + "%",
-                    juce::dontSendNotification);
-            } else {
-                label.setText(processor.isResonanceLearning() ? "Listening for persistent peaks..." : "",
-                              juce::dontSendNotification);
+    for (int i = 0; i < count && made < 4; ++i) {
+        int freeBand = -1;
+        for (int band = 0; band < NocturneEQAudioProcessor::bandCount; ++band) {
+            if (processor.parameters.getRawParameterValue(key(band, "enabled"))->load() < 0.5f) {
+                freeBand = band;
+                break;
             }
         }
-        repaint();
-    }
-}
-void NocturneEQAudioProcessorEditor::addResonanceBands(bool selectedOnly) {
-    int made = 0, firstCreatedBand = -1;
-    const int count = processor.getResonanceCandidateCount();
-    for (int i = 0; i < count; ++i) {
-        if (selectedOnly && !resonanceSelections[(size_t)i].getToggleState()) continue;
-        int freeBand = -1;
-        for (int band = 0; band < NocturneEQAudioProcessor::bandCount; ++band)
-            if (processor.parameters.getRawParameterValue(key(band, "enabled"))->load() < 0.5f) {
-                freeBand = band; break;
-            }
         if (freeBand < 0) break;
         const auto candidate = processor.getResonanceCandidate(i);
         auto set = [this, freeBand](const juce::String& name, float value) {
@@ -727,37 +587,33 @@ void NocturneEQAudioProcessorEditor::addResonanceBands(bool selectedOnly) {
         if (firstCreatedBand < 0) firstCreatedBand = freeBand;
         ++made;
     }
-    if (made > 0) {
-        selectBand(firstCreatedBand);
-        footer.setText("RESONANCE FINDER  |  " + juce::String(made) + " NOTCH BANDS ADDED", juce::dontSendNotification);
-        graph.repaint();
-    } else {
-        footer.setText(selectedOnly ? "SELECT CANDIDATES TO ADD" : "NO FREE EQ BANDS AVAILABLE", juce::dontSendNotification);
-    }
+    if (firstCreatedBand >= 0) selectBand(firstCreatedBand);
+    graph.setVisible(true);
+    graph.repaint();
+    return made;
 }
 void NocturneEQAudioProcessorEditor::timerCallback(){
     const int learned=processor.learnedMidiCC.load(std::memory_order_relaxed);if(learned>=0&&learned!=lastLearnedCC){lastLearnedCC=learned;auto* cc=processor.parameters.getParameter("midi_cc");cc->setValueNotifyingHost(cc->convertTo0to1((float)learned));auto* learn=processor.parameters.getParameter("midi_learn");learn->setValueNotifyingHost(0.0f);midiLearn.setToggleState(false,juce::dontSendNotification);}
     const int midiCounter=processor.midiCCCounter.load(std::memory_order_relaxed);if(midiCounter!=lastMidiCounter){lastMidiCounter=midiCounter;const int value=processor.midiCCValue.load(std::memory_order_relaxed);const int band=juce::roundToInt(processor.parameters.getRawParameterValue("midi_band")->load());if(value>=0){auto* gainParam=processor.parameters.getParameter(key(band,"gain"));gainParam->setValueNotifyingHost(gainParam->convertTo0to1(juce::jmap((float)value,0.0f,127.0f,-24.0f,24.0f)));}}
-    if(processor.isResonanceLearning()){
+    const bool learningNow=processor.isResonanceLearning();
+    if (learningNow) {
+        learningWasActive=true;
         learnButton.setButtonText("STOP LEARN");
-        footer.setText("RESONANCE SCAN  |  LISTENING  |  "+juce::String(processor.getResonanceCandidateCount())+" CANDIDATES",juce::dontSendNotification);
+        footer.setText("AI EQ LEARN  |  LISTENING...",juce::dontSendNotification);
     } else {
         learnButton.setButtonText("LEARN");
-        if(processor.didResonanceLearningAutoStop()) {
-            const int found = processor.getResonanceCandidateCount();
-            footer.setText(found > 0
-                ? "SCAN COMPLETE  |  "+juce::String(found)+" CANDIDATES FOUND"
-                : "SCAN COMPLETE  |  NO CLEAR RESONANCES FOUND",
+        if (learningWasActive) {
+            learningWasActive=false;
+            const int made=applyLearnedBands();
+            footer.setText(made>0
+                ? "AI EQ LEARN  |  "+juce::String(made)+" NOTCH BANDS CREATED"
+                : "AI EQ LEARN  |  NO CLEAR PEAKS FOUND",
                 juce::dontSendNotification);
-        } else if(processor.getResonanceCandidateCount()>0) {
-            footer.setText("RESONANCE SCAN  |  "+juce::String(processor.getResonanceCandidateCount())+" CANDIDATES FOUND",juce::dontSendNotification);
-        } else if(footer.getText().startsWith("RESONANCE SCAN")) {
-            footer.setText("NOCTURNE EQ  |  48-BAND PARAMETRIC ENGINE",juce::dontSendNotification);
+            learnButton.setToggleState(false,juce::dontSendNotification);
         }
     }
-    if (resonancePanelVisible || processor.isResonanceLearning() || processor.getResonanceCandidateCount() > 0 || processor.didResonanceLearningAutoStop()) updateResonancePanel();
-    if(learnButton.getToggleState()!=processor.isResonanceLearning())
-        learnButton.setToggleState(processor.isResonanceLearning(),juce::dontSendNotification);
+    if(learnButton.getToggleState()!=learningNow && learningNow)
+        learnButton.setToggleState(true,juce::dontSendNotification);
     if(++historyTick>=12){historyTick=0;const auto state=processor.parameters.copyState();const auto xml=state.toXmlString();if(xml!=lastStateXml){auto previousXml=juce::XmlDocument::parse(lastStateXml);if(previousXml)undoStates.push_back(juce::ValueTree::fromXml(*previousXml));if(undoStates.size()>80)undoStates.erase(undoStates.begin());redoStates.clear();lastStateXml=xml;}}
     for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i){const float v=juce::jlimit(0.0f,1.0f,processor.getSpectrumBin(i));peakHold[(size_t)i]=juce::jmax(v,peakHold[(size_t)i]*0.985f);}
     graph.repaint();

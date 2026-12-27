@@ -465,27 +465,27 @@ void NocturneEQAudioProcessorEditor::resized(){
     logo.setBounds(b(170,8,700,112));
 
     // Upper utility row: lowered and kept centered over the graph.
-    addButton.setBounds(b(292,132,76,28));
-    bypass.setBounds(b(374,132,76,28));
-    abButton.setBounds(b(456,132,76,28));
-    undoButton.setBounds(b(538,132,76,28));
-    redoButton.setBounds(b(620,132,76,28));
-    bandPreset.setBounds(b(702,132,180,28));
-    // Give the custom Learn artwork a much larger, readable footprint.
-    learnButton.setBounds(b(12,124,260,48));
+    addButton.setBounds(b(352,132,76,28));
+    bypass.setBounds(b(434,132,76,28));
+    abButton.setBounds(b(516,132,76,28));
+    undoButton.setBounds(b(598,132,76,28));
+    redoButton.setBounds(b(680,132,76,28));
+    bandPreset.setBounds(b(762,132,180,28));
+    // The Learn artwork now has a genuinely prominent 320 x 60 design-space
+    // footprint while preserving its original wide aspect ratio.
+    learnButton.setBounds(b(12,124,320,60));
 
-    // Analyzer / graph action row follows the utility row.
-    analyzer.setBounds(b(183,166,92,28));
-    freezeSpectrum.setBounds(b(280,166,92,28));
-    mixView.setBounds(b(377,166,92,28));
-    sketch.setBounds(b(474,166,92,28));
-    grabButton.setBounds(b(571,166,92,28));
-    captureReferenceButton.setBounds(b(668,166,92,28));
-    matchButton.setBounds(b(765,166,92,28));
+    // Move the graph action row below the enlarged Learn control.
+    analyzer.setBounds(b(183,196,92,28));
+    freezeSpectrum.setBounds(b(280,196,92,28));
+    mixView.setBounds(b(377,196,92,28));
+    sketch.setBounds(b(474,196,92,28));
+    grabButton.setBounds(b(571,196,92,28));
+    captureReferenceButton.setBounds(b(668,196,92,28));
+    matchButton.setBounds(b(765,196,92,28));
 
-    // The graph is moved down and made a little shorter to protect the
-    // selector, dial and footer rows from crowding.
-    graph.setBounds(b(110,204,820,220));
+    // Keep the graph bottom aligned with the existing selector row.
+    graph.setBounds(b(110,232,820,192));
     // Center the band/filter selectors directly beneath the graph.
     auto selectors=b(204,432,632,32);
     bandLabel.setBounds(selectors.removeFromLeft(66).reduced(2,2));

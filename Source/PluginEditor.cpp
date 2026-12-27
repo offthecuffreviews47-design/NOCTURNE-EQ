@@ -465,13 +465,14 @@ void NocturneEQAudioProcessorEditor::resized(){
     logo.setBounds(b(170,8,700,112));
 
     // Upper utility row: lowered and kept centered over the graph.
-    addButton.setBounds(b(225,132,76,28));
-    bypass.setBounds(b(307,132,76,28));
-    abButton.setBounds(b(389,132,76,28));
-    undoButton.setBounds(b(471,132,76,28));
-    redoButton.setBounds(b(553,132,76,28));
-    bandPreset.setBounds(b(635,132,180,28));
-    learnButton.setBounds(b(12,132,150,28));
+    addButton.setBounds(b(292,132,76,28));
+    bypass.setBounds(b(374,132,76,28));
+    abButton.setBounds(b(456,132,76,28));
+    undoButton.setBounds(b(538,132,76,28));
+    redoButton.setBounds(b(620,132,76,28));
+    bandPreset.setBounds(b(702,132,180,28));
+    // Give the custom Learn artwork a much larger, readable footprint.
+    learnButton.setBounds(b(12,124,260,48));
 
     // Analyzer / graph action row follows the utility row.
     analyzer.setBounds(b(183,166,92,28));
@@ -586,7 +587,10 @@ int NocturneEQAudioProcessorEditor::applyLearnedBands() {
                 parameter->setValueNotifyingHost(parameter->convertTo0to1(value));
         };
         set("frequency", candidate.frequencyHz);
-        set("gain", -6.0f);
+        // Scale the cut to the measured peak prominence instead of applying
+        // the same fixed notch depth to every source and every candidate.
+        const float notchDepth = juce::jlimit(2.0f, 10.0f, candidate.prominenceDb * 0.72f);
+        set("gain", -notchDepth);
         set("q", candidate.qEstimate);
         set("type", 5.0f);
         set("slope", 0.0f);

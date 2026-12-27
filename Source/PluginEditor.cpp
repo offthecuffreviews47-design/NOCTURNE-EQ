@@ -475,25 +475,24 @@ void NocturneEQAudioProcessorEditor::resized(){
     // Keep the larger centered NOCTURNE mark, with the controls starting lower.
     logo.setBounds(b(170,8,700,112));
 
-    // Upper utility row: lowered and kept centered over the graph.
-    addButton.setBounds(b(352,132,76,28));
-    bypass.setBounds(b(434,132,76,28));
-    abButton.setBounds(b(516,132,76,28));
-    undoButton.setBounds(b(598,132,76,28));
-    redoButton.setBounds(b(680,132,76,28));
-    bandPreset.setBounds(b(762,132,180,28));
-    // The Learn artwork now has a genuinely prominent 320 x 60 design-space
-    // footprint while preserving its original wide aspect ratio.
-    learnButton.setBounds(b(12,124,320,60));
+    // Center the upper utility controls as one balanced group.
+    addButton.setBounds(b(225,132,76,28));
+    bypass.setBounds(b(307,132,76,28));
+    abButton.setBounds(b(389,132,76,28));
+    undoButton.setBounds(b(471,132,76,28));
+    redoButton.setBounds(b(553,132,76,28));
+    bandPreset.setBounds(b(635,132,180,28));
 
-    // Move the graph action row below the enlarged Learn control.
-    analyzer.setBounds(b(183,196,92,28));
-    freezeSpectrum.setBounds(b(280,196,92,28));
-    mixView.setBounds(b(377,196,92,28));
-    sketch.setBounds(b(474,196,92,28));
-    grabButton.setBounds(b(571,196,92,28));
-    captureReferenceButton.setBounds(b(668,196,92,28));
-    matchButton.setBounds(b(765,196,92,28));
+    // Learn sits immediately to the left of Spectrum and matches the
+    // neighboring action buttons' 92 x 28 footprint.
+    learnButton.setBounds(b(135,196,92,28));
+    analyzer.setBounds(b(232,196,92,28));
+    freezeSpectrum.setBounds(b(329,196,92,28));
+    mixView.setBounds(b(426,196,92,28));
+    sketch.setBounds(b(523,196,92,28));
+    grabButton.setBounds(b(620,196,92,28));
+    captureReferenceButton.setBounds(b(717,196,92,28));
+    matchButton.setBounds(b(814,196,92,28));
 
     // Keep the graph bottom aligned with the existing selector row.
     graph.setBounds(b(110,232,820,192));

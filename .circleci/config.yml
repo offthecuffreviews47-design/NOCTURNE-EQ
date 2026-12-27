@@ -141,3 +141,11 @@ workflows:
                 - feature/pro-eq-complete-workflow
                 - feature/dsp-resonance-detection
                 - feature/resonance-finder-inline
+      - build-windows-x64:
+          filters:
+            branches:
+              only:
+                - main
+                - feature/pro-eq-complete-workflow
+                - feature/dsp-resonance-detection
+                - feature/resonance-finder-inline

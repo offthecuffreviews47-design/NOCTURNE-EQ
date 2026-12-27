@@ -73,11 +73,14 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     learnButton.setTooltip("Analyze incoming audio during DAW playback and create up to four editable notch bands on the EQ graph.");
     learnButton.setClickingTogglesState(true);
     learnButton.setImages(false,
-                          &learnOffImage, &learnOffImage, &learnOffImage, nullptr,
-                          &learnImage, &learnImage, &learnImage, nullptr,
+                          learnOffImage, learnOffImage, learnOffImage, learnOffImage,
+                          nullptr, nullptr, nullptr, nullptr,
                           1.0f, true, true);
     learnButton.onClick=[this]{
         const bool learning=learnButton.getToggleState();
+        const auto& buttonImage = learning ? learnImage : learnOffImage;
+        learnButton.setImages(false, buttonImage, buttonImage, buttonImage, buttonImage,
+                              nullptr, nullptr, nullptr, nullptr, 1.0f, true, true);
         if (learning) {
             processor.clearResonanceCandidates();
             learningWasActive=true;
@@ -611,6 +614,8 @@ void NocturneEQAudioProcessorEditor::timerCallback(){
                 : "AI EQ LEARN  |  NO CLEAR PEAKS FOUND",
                 juce::dontSendNotification);
             learnButton.setToggleState(false,juce::dontSendNotification);
+            learnButton.setImages(false, learnOffImage, learnOffImage, learnOffImage, learnOffImage,
+                                  nullptr, nullptr, nullptr, nullptr, 1.0f, true, true);
         }
     }
     if(learnButton.getToggleState()!=learningNow && learningNow)

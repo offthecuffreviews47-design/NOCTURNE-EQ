@@ -75,6 +75,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     learnButton.onClick=[this]{
         const bool learning=learnButton.getToggleState();
         if (learning) {
+            resonancePanelDismissed = false;
             processor.clearResonanceCandidates();
             resonanceSolo = -1;
             processor.setResonanceSolo(-1);
@@ -138,6 +139,7 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     resonanceAddAll.onClick = [this] { addResonanceBands(false); };
     resonanceClose.onClick = [this] {
         resonancePanelVisible = false;
+        resonancePanelDismissed = true;
         graph.setVisible(true);
         for (int i = 0; i < NocturneEQAudioProcessor::resonanceCandidateCount; ++i) {
             resonanceLabels[(size_t)i].setVisible(false);
@@ -491,13 +493,6 @@ void NocturneEQAudioProcessorEditor::Graph::paint(juce::Graphics& g){
     g.drawText("OUT",outX-2.0f,meterTop-13.0f,20.0f,10.0f,juce::Justification::centred);
 }
 void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
-    if (resonancePanelVisible) {
-        auto panelBounds = juce::Rectangle<float>(110.0f, 204.0f, 820.0f, 220.0f);
-        g.setColour(juce::Colour(0xf20b0811));
-        g.fillRoundedRectangle(panelBounds, 10.0f);
-        g.setColour(juce::Colour(0xff8e62b5).withAlpha(0.65f));
-        g.drawRoundedRectangle(panelBounds, 10.0f, 1.0f);
-    }
     g.fillAll(juce::Colour(0xff050509));
     if(backgroundImage.isValid()) {
         constexpr float designW=1040.0f,designH=720.0f;
@@ -521,6 +516,17 @@ void NocturneEQAudioProcessorEditor::paint(juce::Graphics& g){
         g.fillRoundedRectangle(workSurface, 12.0f * scale);
         g.setColour(juce::Colour(0xffc19ae4).withAlpha(0.16f));
         g.drawRoundedRectangle(workSurface, 12.0f * scale, 1.0f * scale);
+    }
+    if (resonancePanelVisible) {
+        constexpr float designW = 1040.0f, designH = 720.0f;
+        const float scale = juce::jmin((float)getWidth()/designW, (float)getHeight()/designH);
+        const float ox = ((float)getWidth() - designW*scale) * 0.5f;
+        const float oy = ((float)getHeight() - designH*scale) * 0.5f;
+        auto panelBounds = juce::Rectangle<float>(ox + 110.0f*scale, oy + 204.0f*scale, 820.0f*scale, 220.0f*scale);
+        g.setColour(juce::Colour(0xf20b0811));
+        g.fillRoundedRectangle(panelBounds, 10.0f*scale);
+        g.setColour(juce::Colour(0xff8e62b5).withAlpha(0.65f));
+        g.drawRoundedRectangle(panelBounds, 10.0f*scale, 1.0f*scale);
     }
     g.setColour(juce::Colour(0xff59416b).withAlpha(0.48f));
     g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(5.0f),10.0f,1.0f);
@@ -658,7 +664,7 @@ void NocturneEQAudioProcessorEditor::matchSpectrum(){
 }
 void NocturneEQAudioProcessorEditor::updateResonancePanel() {
     const int count = processor.getResonanceCandidateCount();
-    if (count > 0 || processor.isResonanceLearning() || processor.didResonanceLearningAutoStop()) {
+    if (!resonancePanelDismissed && (count > 0 || processor.isResonanceLearning() || processor.didResonanceLearningAutoStop())) {
         resonancePanelVisible = true;
         graph.setVisible(false);
         resonanceTitle.setVisible(true);
@@ -687,6 +693,7 @@ void NocturneEQAudioProcessorEditor::updateResonancePanel() {
                               juce::dontSendNotification);
             }
         }
+        repaint();
     }
 }
 void NocturneEQAudioProcessorEditor::addResonanceBands(bool selectedOnly) {

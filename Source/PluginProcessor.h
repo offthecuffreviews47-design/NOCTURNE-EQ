@@ -10,6 +10,14 @@ public:
     static constexpr int bandCount = 48;
     static constexpr int maxAudioChannels = 16;
     static constexpr int analyserBins = NocturneMixRegistry::spectrumBins;
+    static constexpr int resonanceCandidateCount = 12;
+    struct ResonanceCandidate {
+        float frequencyHz = 0.0f;
+        float peakDb = -120.0f;
+        float prominenceDb = 0.0f;
+        float qEstimate = 1.0f;
+        float confidence = 0.0f;
+    };
     NocturneEQAudioProcessor();
     ~NocturneEQAudioProcessor() override;
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
@@ -37,6 +45,11 @@ public:
     static std::uint32_t getMixInstanceIdAt(int slot) noexcept { return NocturneMixRegistry::instanceId(slot); }
     static float getMixSpectrumBin(int slot, int index) noexcept { return NocturneMixRegistry::spectrumAt(slot, index); }
     float getResponseDbAt(float frequencyHz) const noexcept;
+    void setResonanceLearning(bool enabled) noexcept;
+    bool isResonanceLearning() const noexcept { return resonanceLearning.load(std::memory_order_relaxed); }
+    int getResonanceCandidateCount() const noexcept { return resonancePublishedCount.load(std::memory_order_relaxed); }
+    ResonanceCandidate getResonanceCandidate(int index) const noexcept;
+    void clearResonanceCandidates() noexcept;
     float getInputPeak() const noexcept { return inputPeak.load(std::memory_order_relaxed); }
     float getOutputPeak() const noexcept { return outputPeak.load(std::memory_order_relaxed); }
     float getInputChannelPeak(int channel) const noexcept { return inputChannelPeak[(size_t)juce::jlimit(0, 1, channel)].load(std::memory_order_relaxed); }
@@ -81,6 +94,8 @@ private:
     void updateBand(Band&) noexcept;
     void pushAnalyserSamples(const float*, const float*, int) noexcept;
     void performAnalysis() noexcept;
+    void analyseResonances() noexcept;
+    void publishResonanceCandidates() noexcept;
     void rebuildLinearPhaseKernel() noexcept;
     std::array<Band,bandCount> bands{};
     double currentSampleRate=44100.0;
@@ -90,6 +105,19 @@ private:
     std::array<float,4096> analysisFifo{};
     int analysisFifoIndex=0;
     std::array<std::atomic<float>,analyserBins> spectrum{};
+    static constexpr int resonanceFftBins = 2049;
+    std::atomic<bool> resonanceLearning{false}, resonanceResetRequested{false};
+    std::array<float,resonanceFftBins> resonanceProminenceSum{};
+    std::array<float,resonancePeakSum{};
+    std::array<float,resonanceFrequencySum{};
+    std::array<float,resonanceQSum{};
+    std::array<int,resonanceFftBins> resonanceHitCount{};
+    std::array<std::atomic<float>,resonanceCandidateCount> resonanceFrequencyPublished{};
+    std::array<std::atomic<float>,resonanceCandidateCount> resonancePeakPublished{};
+    std::array<std::atomic<float>,resonanceCandidateCount> resonanceProminencePublished{};
+    std::array<std::atomic<float>,resonanceCandidateCount> resonanceQPublished{};
+    std::array<std::atomic<float>,resonanceCandidateCount> resonanceConfidencePublished{};
+    std::atomic<int> resonancePublishedCount{0};
     static constexpr int linearPhaseTaps=513;
     juce::dsp::FFT linearFFT{10};
     std::array<float,2048> linearFFTBuffer{};

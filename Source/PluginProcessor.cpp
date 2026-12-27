@@ -147,6 +147,7 @@ void NocturneEQAudioProcessor::setResonanceLearning(bool enabled) noexcept {
         resonanceLearning.store(false, std::memory_order_relaxed);
 }
 void NocturneEQAudioProcessor::clearResonanceCandidates() noexcept {
+    resonancePublishedCount.store(0, std::memory_order_release);
     resonanceResetRequested.store(true, std::memory_order_relaxed);
 }
 NocturneEQAudioProcessor::ResonanceCandidate NocturneEQAudioProcessor::getResonanceCandidate(int index) const noexcept {
@@ -193,7 +194,6 @@ void NocturneEQAudioProcessor::publishResonanceCandidates() noexcept {
     resonancePublishedCount.store(count, std::memory_order_release);
 }
 void NocturneEQAudioProcessor::analyseResonances() noexcept {
-    if (!resonanceLearning.load(std::memory_order_relaxed)) return;
     if (resonanceResetRequested.exchange(false, std::memory_order_relaxed)) {
         resonanceProminenceSum.fill(0.0f);
         resonancePeakSum.fill(0.0f);
@@ -202,6 +202,7 @@ void NocturneEQAudioProcessor::analyseResonances() noexcept {
         resonanceHitCount.fill(0);
         resonancePublishedCount.store(0, std::memory_order_relaxed);
     }
+    if (!resonanceLearning.load(std::memory_order_relaxed)) return;
 
     constexpr int fftSize = 4096;
     constexpr int minBin = 5; // Avoid DC and unreliable sub-bass bins.

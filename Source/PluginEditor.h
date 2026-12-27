@@ -89,6 +89,8 @@ private:
     void timerCallback() override;
     void selectBand(int);
     void updateDynamicPanel();
+    void updateResonancePanel();
+    void addResonanceBands(bool selectedOnly);
     void applyBandPreset(int presetId);
     int hitBand(juce::Point<float>) const;
     void moveSelected(juce::Point<float>, bool adjustQ = false);
@@ -112,6 +114,11 @@ private:
     juce::Label dynThresholdLabel,dynRangeLabel,dynAttackLabel,dynReleaseLabel;
     juce::Slider freq, gain, q, output;
     juce::ToggleButton active, bypass, analyzer, mixView, freezeSpectrum, sketch;
+    juce::TextButton resonanceTitle{"RESONANCE FINDER"}, resonanceAddSelected{"ADD SELECTED"}, resonanceAddAll{"ADD ALL"}, resonanceClose{"HIDE RESULTS"};
+    std::array<juce::Label, NocturneEQAudioProcessor::resonanceCandidateCount> resonanceLabels;
+    std::array<juce::ToggleButton, NocturneEQAudioProcessor::resonanceCandidateCount> resonanceSelections;
+    std::array<juce::TextButton, NocturneEQAudioProcessor::resonanceCandidateCount> resonanceNotchButtons;
+    std::array<juce::TextButton, NocturneEQAudioProcessor::resonanceCandidateCount> resonanceSoloButtons;
     juce::TextButton learnButton{"LEARN"}, addButton{"＋ ADD"}, deleteButton{"REMOVE"}, resetButton{"RESET"}, abButton{"A / B"}, grabButton{"SPECTRUM GRAB"}, captureReferenceButton{"CAPTURE REF"}, matchButton{"EQ MATCH"}, undoButton{"UNDO"}, redoButton{"REDO"};
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> fa, ga, qa, outAttach, thresholdAttach, rangeAttach, attackAttach, releaseAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ta, channelModeAttach, bandChannelAttach, analyzerSourceAttach, analyzerSmoothingAttach, slopeAttach, phaseModeAttach;
@@ -128,6 +135,7 @@ private:
     std::array<float, NocturneEQAudioProcessor::analyserBins> frozenSpectrum{};
     std::array<float, NocturneEQAudioProcessor::analyserBins> grabbedSpectrum{};
     std::array<float, NocturneEQAudioProcessor::analyserBins> peakHold{};
-    int selected = 0;
+    int selected = 0, resonanceSolo = -1;
+    bool resonancePanelVisible = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessorEditor)
 };

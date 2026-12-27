@@ -62,3 +62,4 @@ workflows:
               only:
                 - main
                 - feature/pro-eq-complete-workflow
+                - feature/dsp-resonance-detection

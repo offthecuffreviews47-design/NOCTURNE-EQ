@@ -18,8 +18,8 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
     headerImage=juce::ImageFileFormat::loadFrom(BinaryData::nocturne_header_jpg,BinaryData::nocturne_header_jpgSize);
     backgroundImage=juce::ImageFileFormat::loadFrom(BinaryData::BGNEW_png,BinaryData::BGNEW_pngSize);
-    learnImage=juce::ImageFileFormat::loadFrom(BinaryData::Learn_png,BinaryData::Learn_pngSize);
-    learnOffImage=juce::ImageFileFormat::loadFrom(BinaryData::LearnOff_png,BinaryData::LearnOff_pngSize);
+    learnImage=juce::ImageFileFormat::loadFrom(BinaryData::Learn_PNG,BinaryData::Learn_PNGSize);
+    learnOffImage=juce::ImageFileFormat::loadFrom(BinaryData::LearnOff_PNG,BinaryData::LearnOff_PNGSize);
     auto knobOnImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_on_png, BinaryData::knob_on_pngSize);
     auto knobOffImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_off_png, BinaryData::knob_off_pngSize);
     if (knobOnImage.isValid()) knobOnImage = knobOnImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);
@@ -72,7 +72,8 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     freezeSpectrum.setButtonText("FREEZE");freezeSpectrum.setColour(juce::ToggleButton::textColourId,text);freezeSpectrum.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(freezeSpectrum);
     learnButton.setTooltip("Analyze incoming audio during DAW playback and create up to four editable notch bands on the EQ graph.");
     learnButton.setClickingTogglesState(true);
-    learnButton.setImages(&learnOffImage, &learnOffImage, &learnOffImage, nullptr,
+    learnButton.setImages(false,
+                          &learnOffImage, &learnOffImage, &learnOffImage, nullptr,
                           &learnImage, &learnImage, &learnImage, nullptr,
                           1.0f, true, true);
     learnButton.onClick=[this]{

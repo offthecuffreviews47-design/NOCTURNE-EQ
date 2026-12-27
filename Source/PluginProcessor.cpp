@@ -169,7 +169,7 @@ void NocturneEQAudioProcessor::publishResonanceCandidates() noexcept {
     std::array<Ranked, resonanceCandidateCount> best{};
     for (auto& item : best) item.score = -1.0f;
     const float binHz = (float)currentSampleRate / 4096.0f;
-    for (int bin = 3; bin < resonanceFftBins - 3; ++bin) {
+    for (int bin = 2; bin < resonanceFftBins - 3; ++bin) {
         const int hits = resonanceHitCount[(size_t)bin];
         if (hits < 2) continue;
         const float frequency = (float)bin * binHz;

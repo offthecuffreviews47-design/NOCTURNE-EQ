@@ -301,14 +301,22 @@ void NocturneEQAudioProcessor::analyseResonances() noexcept {
         const float widthHz = (float)juce::jmax(1, rightBin - leftBin) * binHz;
         const float qEstimate = juce::jlimit(0.5f, 18.0f, frequency / juce::jmax(binHz, widthHz));
 
-        // Merge small frame-to-frame FFT-bin shifts into one candidate.
+        // Merge small frame-to-frame FFT-bin shifts into the strongest
+        // nearby frequency cluster, rather than accepting the first bin that
+        // happens to pass a threshold.
         int targetBin = bin;
-        for (int neighbour = juce::jmax(minBin, bin - 2); neighbour <= juce::jmin(resonanceFftBins - 1, bin + 2); ++neighbour)
-            if (resonanceHitCount[(size_t)neighbour] > 0 &&
-                resonanceProminenceSum[(size_t)neighbour] / (float)resonanceHitCount[(size_t)neighbour] > prominenceDb * 0.75f) {
+        float strongestNeighbourProminence = prominenceDb * 0.75f;
+        for (int neighbour = juce::jmax(minBin, bin - 2);
+             neighbour <= juce::jmin(resonanceFftBins - 1, bin + 2); ++neighbour) {
+            const int neighbourHits = resonanceHitCount[(size_t)neighbour];
+            if (neighbourHits <= 0) continue;
+            const float neighbourProminence =
+                resonanceProminenceSum[(size_t)neighbour] / (float)neighbourHits;
+            if (neighbourProminence > strongestNeighbourProminence) {
+                strongestNeighbourProminence = neighbourProminence;
                 targetBin = neighbour;
-                break;
             }
+        }
 
         auto index = (size_t)targetBin;
         resonanceProminenceSum[index] += prominenceDb;

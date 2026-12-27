@@ -10,7 +10,7 @@ public:
     static constexpr int bandCount = 48;
     static constexpr int maxAudioChannels = 16;
     static constexpr int analyserBins = NocturneMixRegistry::spectrumBins;
-    static constexpr int resonanceCandidateCount = 12;
+    static constexpr int resonanceCandidateCount = 4;
     struct ResonanceCandidate {
         float frequencyHz = 0.0f;
         float peakDb = -120.0f;

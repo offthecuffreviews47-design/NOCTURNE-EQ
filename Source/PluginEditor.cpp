@@ -84,6 +84,17 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
                               buttonImage, 1.0f, juce::Colours::transparentBlack,
                               buttonImage, 1.0f, juce::Colours::transparentBlack);
         if (learning) {
+            // A new scan replaces the previous Learn suggestions, but leaves
+            // every manually-created EQ band untouched.
+            for (int i = 0; i < learnedBandCount; ++i) {
+                const int oldBand = learnedBandIndices[(size_t)i];
+                if (oldBand >= 0 && oldBand < NocturneEQAudioProcessor::bandCount) {
+                    if (auto* enabled = processor.parameters.getParameter(key(oldBand, "enabled")))
+                        enabled->setValueNotifyingHost(0.0f);
+                }
+            }
+            learnedBandIndices.fill(-1);
+            learnedBandCount = 0;
             processor.clearResonanceCandidates();
             learningWasActive=true;
         }
@@ -596,6 +607,8 @@ int NocturneEQAudioProcessorEditor::applyLearnedBands() {
         set("slope", 0.0f);
         set("dynamic", 0.0f);
         set("enabled", 1.0f);
+        if (learnedBandCount < (int)learnedBandIndices.size())
+            learnedBandIndices[(size_t)learnedBandCount++] = freeBand;
         if (firstCreatedBand < 0) firstCreatedBand = freeBand;
         ++made;
     }

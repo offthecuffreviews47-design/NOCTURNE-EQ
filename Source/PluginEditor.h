@@ -132,5 +132,9 @@ private:
     std::array<float, NocturneEQAudioProcessor::analyserBins> peakHold{};
     int selected = 0;
     bool learningWasActive = false;
+    // Track only bands created by Learn so a new source scan replaces the
+    // previous suggestions without touching the user's manually created EQ.
+    std::array<int, 4> learnedBandIndices{{-1, -1, -1, -1}};
+    int learnedBandCount = 0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NocturneEQAudioProcessorEditor)
 };

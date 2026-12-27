@@ -94,7 +94,7 @@ jobs:
           shell: powershell.exe -ExecutionPolicy Bypass
           command: |
             cmake --version
-            & "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" /?
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /?
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup compiler is unavailable." }
 
       - run:
@@ -115,12 +115,12 @@ jobs:
           name: Verify VST3 and create EXE installer
           shell: powershell.exe -ExecutionPolicy Bypass
           command: |
-            $vst3 = "build\\NOCTURNE_EQ_artefacts\\Release\\VST3\\NOCTURNE EQ.vst3"
+            $vst3 = "build\NOCTURNE_EQ_artefacts\Release\VST3\NOCTURNE EQ.vst3"
             if (!(Test-Path $vst3 -PathType Container)) { throw "VST3 bundle was not produced: $vst3" }
-            & "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" /Qp "installer\\windows\\NOCTURNE-EQ.iss"
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /Qp "installer\windows\NOCTURNE-EQ.iss"
             if ($LASTEXITCODE -ne 0) { throw "Windows installer compilation failed." }
-            if (!(Test-Path "build\\NOCTURNE-EQ-Windows-x64-Setup.exe")) { throw "EXE installer was not produced." }
-            Get-Item "build\\NOCTURNE-EQ-Windows-x64-Setup.exe" | Format-List Name,Length
+            if (!(Test-Path "build\NOCTURNE-EQ-Windows-x64-Setup.exe")) { throw "EXE installer was not produced." }
+            Get-Item "build\NOCTURNE-EQ-Windows-x64-Setup.exe" | Format-List Name,Length
 
       - store_artifacts:
           path: build/NOCTURNE_EQ_artefacts/Release/VST3/NOCTURNE EQ.vst3

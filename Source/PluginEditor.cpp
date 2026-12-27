@@ -68,6 +68,17 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     mixView.setButtonText("MIX VIEW");mixView.setColour(juce::ToggleButton::textColourId,text);mixView.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(mixView);
     sketch.setButtonText("EQ SKETCH");sketch.setColour(juce::ToggleButton::textColourId,text);sketch.setColour(juce::ToggleButton::tickColourId,violet);sketch.setTooltip("Draw an EQ response directly on the graph and convert it into editable parametric bands.");addAndMakeVisible(sketch);
     freezeSpectrum.setButtonText("FREEZE");freezeSpectrum.setColour(juce::ToggleButton::textColourId,text);freezeSpectrum.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(freezeSpectrum);
+    learnButton.setTooltip("Listen to the incoming audio and identify persistent, unusually prominent frequency peaks. Press again to stop learning.");
+    learnButton.setClickingTogglesState(true);
+    learnButton.setColour(juce::TextButton::buttonColourId,juce::Colour(0xff39244a));
+    learnButton.setColour(juce::TextButton::textColourOffId,juce::Colour(0xffffeaff));
+    learnButton.onClick=[this]{
+        const bool learning=learnButton.getToggleState();
+        processor.setResonanceLearning(learning);
+        learnButton.setButtonText(learning?"STOP LEARN":"LEARN");
+        footer.setText(learning?"RESONANCE SCAN  |  LISTENING...":"NOCTURNE EQ  |  48-BAND PARAMETRIC ENGINE",juce::dontSendNotification);
+    };
+    addAndMakeVisible(learnButton);
     for(auto* b:{&addButton,&deleteButton,&resetButton,&abButton,&grabButton,&captureReferenceButton,&matchButton,&undoButton,&redoButton}){b->setColour(juce::TextButton::buttonColourId,panel2);b->setColour(juce::TextButton::textColourOffId,text);addAndMakeVisible(*b);}
     grabButton.setTooltip("Capture the current spectrum as a reference trace. The live analyzer remains visible and no EQ settings are changed.");captureReferenceButton.setTooltip("Capture the current spectrum as the EQ Match reference.");matchButton.setTooltip("Create EQ bands that move the current spectrum toward the captured reference.");
     grabButton.setClickingTogglesState(true);
@@ -446,6 +457,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     undoButton.setBounds(b(471,132,76,28));
     redoButton.setBounds(b(553,132,76,28));
     bandPreset.setBounds(b(635,132,180,28));
+    learnButton.setBounds(b(825,132,100,28));
 
     // Analyzer / graph action row follows the utility row.
     analyzer.setBounds(b(183,166,92,28));
@@ -545,6 +557,18 @@ void NocturneEQAudioProcessorEditor::matchSpectrum(){
 void NocturneEQAudioProcessorEditor::timerCallback(){
     const int learned=processor.learnedMidiCC.load(std::memory_order_relaxed);if(learned>=0&&learned!=lastLearnedCC){lastLearnedCC=learned;auto* cc=processor.parameters.getParameter("midi_cc");cc->setValueNotifyingHost(cc->convertTo0to1((float)learned));auto* learn=processor.parameters.getParameter("midi_learn");learn->setValueNotifyingHost(0.0f);midiLearn.setToggleState(false,juce::dontSendNotification);}
     const int midiCounter=processor.midiCCCounter.load(std::memory_order_relaxed);if(midiCounter!=lastMidiCounter){lastMidiCounter=midiCounter;const int value=processor.midiCCValue.load(std::memory_order_relaxed);const int band=juce::roundToInt(processor.parameters.getRawParameterValue("midi_band")->load());if(value>=0){auto* gainParam=processor.parameters.getParameter(key(band,"gain"));gainParam->setValueNotifyingHost(gainParam->convertTo0to1(juce::jmap((float)value,0.0f,127.0f,-24.0f,24.0f)));}}
+    if(processor.isResonanceLearning()){
+        learnButton.setButtonText("STOP LEARN");
+        footer.setText("RESONANCE SCAN  |  LISTENING  |  "+juce::String(processor.getResonanceCandidateCount())+" CANDIDATES",juce::dontSendNotification);
+    } else {
+        learnButton.setButtonText("LEARN");
+        if(processor.getResonanceCandidateCount()>0)
+            footer.setText("RESONANCE SCAN  |  "+juce::String(processor.getResonanceCandidateCount())+" CANDIDATES FOUND",juce::dontSendNotification);
+        else if(footer.getText().startsWith("RESONANCE SCAN"))
+            footer.setText("NOCTURNE EQ  |  48-BAND PARAMETRIC ENGINE",juce::dontSendNotification);
+    }
+    if(learnButton.getToggleState()!=processor.isResonanceLearning())
+        learnButton.setToggleState(processor.isResonanceLearning(),juce::dontSendNotification);
     if(++historyTick>=12){historyTick=0;const auto state=processor.parameters.copyState();const auto xml=state.toXmlString();if(xml!=lastStateXml){auto previousXml=juce::XmlDocument::parse(lastStateXml);if(previousXml)undoStates.push_back(juce::ValueTree::fromXml(*previousXml));if(undoStates.size()>80)undoStates.erase(undoStates.begin());redoStates.clear();lastStateXml=xml;}}
     for(int i=0;i<NocturneEQAudioProcessor::analyserBins;++i){const float v=juce::jlimit(0.0f,1.0f,processor.getSpectrumBin(i));peakHold[(size_t)i]=juce::jmax(v,peakHold[(size_t)i]*0.985f);}
     graph.repaint();

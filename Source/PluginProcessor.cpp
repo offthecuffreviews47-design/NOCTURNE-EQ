@@ -107,6 +107,21 @@ void NocturneEQAudioProcessor::updateBand(Band& b)noexcept{
  }
 }
 void NocturneEQAudioProcessor::pushAnalyserSamples(const float* left,const float* right,int n)noexcept{
+ // Start every Learn pass with a completely fresh capture window. The shared
+ // analyzer FIFO may contain the previous track, so never let its old samples
+ // seed a new source-specific resonance scan.
+ if (resonanceLearning.load(std::memory_order_relaxed) &&
+     resonanceResetRequested.exchange(false, std::memory_order_relaxed)) {
+  analysisFifo.fill(0.0f);
+  analysisFifoIndex = 0;
+  resonanceProminenceSum.fill(0.0f);
+  resonancePeakSum.fill(0.0f);
+  resonanceFrequencySum.fill(0.0f);
+  resonanceQSum.fill(0.0f);
+  resonanceHitCount.fill(0);
+  resonanceAnalysisFrames = 0;
+  resonancePublishedCount.store(0, std::memory_order_release);
+ }
  for(int i=0;i<n;++i){
   const float sample=right!=nullptr?0.5f*(left[i]+right[i]):left[i];
   analysisFifo[(size_t)analysisFifoIndex++]=sample;
@@ -235,23 +250,13 @@ void NocturneEQAudioProcessor::publishResonanceCandidates() noexcept {
     resonancePublishedCount.store(count, std::memory_order_release);
 }
 void NocturneEQAudioProcessor::analyseResonances() noexcept {
-    if (resonanceResetRequested.exchange(false, std::memory_order_relaxed)) {
-        resonanceProminenceSum.fill(0.0f);
-        resonancePeakSum.fill(0.0f);
-        resonanceFrequencySum.fill(0.0f);
-        resonanceQSum.fill(0.0f);
-        resonanceHitCount.fill(0);
-        resonanceAnalysisFrames = 0;
-        resonancePublishedCount.store(0, std::memory_order_relaxed);
-    }
     if (!resonanceLearning.load(std::memory_order_relaxed)) return;
 
     constexpr int fftSize = 4096;
-    constexpr int minBin = 2; // Avoid DC while retaining useful sub-bass analysis.
-    constexpr int shoulderNear = 2;
-    constexpr int shoulderFar = 9;
-    constexpr float minimumPeakDb = -72.0f;
-    constexpr float minimumProminenceDb = 4.5f;
+    constexpr int minBin = 3;
+    constexpr int maxShoulderFar = 48;
+    constexpr float minimumPeakDb = -78.0f;
+    constexpr float minimumProminenceDb = 4.0f;
     const float binHz = (float)currentSampleRate / (float)fftSize;
     std::array<float, resonanceFftBins> db{};
     for (int bin = 0; bin < resonanceFftBins; ++bin) {
@@ -259,7 +264,14 @@ void NocturneEQAudioProcessor::analyseResonances() noexcept {
         db[(size_t)bin] = juce::Decibels::gainToDecibels(magnitude, -120.0f);
     }
 
-    for (int bin = minBin; bin < resonanceFftBins - shoulderFar - 1; ++bin) {
+    // Compare each peak with a frequency-proportional neighborhood. A fixed
+    // number of FFT bins measures very different musical bandwidths at 100 Hz
+    // and 10 kHz, which biases the old detector toward the same broad peaks.
+    for (int bin = minBin; bin < resonanceFftBins - maxShoulderFar - 1; ++bin) {
+        const int shoulderNear = 2;
+        const int shoulderFar = juce::jlimit(
+            shoulderNear, juce::jmin(maxShoulderFar, bin - 1),
+            juce::roundToInt((float)bin * 0.025f));
         const float peakDb = db[(size_t)bin];
         if (peakDb < minimumPeakDb || peakDb < db[(size_t)bin - 1] || peakDb <= db[(size_t)bin + 1])
             continue;

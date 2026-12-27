@@ -95,8 +95,9 @@ jobs:
           shell: powershell.exe -ExecutionPolicy Bypass
           command: |
             cmake --version
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /?
-            if ($LASTEXITCODE -ne 0) { throw "Inno Setup compiler is unavailable." }
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (!(Test-Path $iscc -PathType Leaf)) { throw "Inno Setup compiler was not found at $iscc." }
+            Write-Host "Inno Setup compiler found: $iscc"
 
       - run:
           name: Configure Windows x64 Release build

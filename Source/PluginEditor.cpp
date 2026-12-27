@@ -18,6 +18,8 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     logoImage=juce::ImageFileFormat::loadFrom(BinaryData::logo2_png,BinaryData::logo2_pngSize);
     headerImage=juce::ImageFileFormat::loadFrom(BinaryData::nocturne_header_jpg,BinaryData::nocturne_header_jpgSize);
     backgroundImage=juce::ImageFileFormat::loadFrom(BinaryData::BGNEW_png,BinaryData::BGNEW_pngSize);
+    learnImage=juce::ImageFileFormat::loadFrom(BinaryData::Learn_png,BinaryData::Learn_pngSize);
+    learnOffImage=juce::ImageFileFormat::loadFrom(BinaryData::LearnOff_png,BinaryData::LearnOff_pngSize);
     auto knobOnImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_on_png, BinaryData::knob_on_pngSize);
     auto knobOffImage = juce::ImageFileFormat::loadFrom(BinaryData::knob_off_png, BinaryData::knob_off_pngSize);
     if (knobOnImage.isValid()) knobOnImage = knobOnImage.rescaled(512, 512, juce::Graphics::highResamplingQuality);
@@ -70,8 +72,9 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
     freezeSpectrum.setButtonText("FREEZE");freezeSpectrum.setColour(juce::ToggleButton::textColourId,text);freezeSpectrum.setColour(juce::ToggleButton::tickColourId,violet);addAndMakeVisible(freezeSpectrum);
     learnButton.setTooltip("Analyze incoming audio during DAW playback and create up to four editable notch bands on the EQ graph.");
     learnButton.setClickingTogglesState(true);
-    learnButton.setColour(juce::TextButton::buttonColourId,juce::Colour(0xff39244a));
-    learnButton.setColour(juce::TextButton::textColourOffId,juce::Colour(0xffffeaff));
+    learnButton.setImages(&learnOffImage, &learnOffImage, &learnOffImage, nullptr,
+                          &learnImage, &learnImage, &learnImage, nullptr,
+                          1.0f, true, true);
     learnButton.onClick=[this]{
         const bool learning=learnButton.getToggleState();
         if (learning) {
@@ -79,7 +82,6 @@ NocturneEQAudioProcessorEditor::NocturneEQAudioProcessorEditor(NocturneEQAudioPr
             learningWasActive=true;
         }
         processor.setResonanceLearning(learning);
-        learnButton.setButtonText(learning?"STOP LEARN":"LEARN");
         footer.setText(learning?"AI EQ LEARN  |  LISTENING...":"AI EQ LEARN  |  FINISHING ANALYSIS...",juce::dontSendNotification);
         graph.setVisible(true);
         graph.repaint();
@@ -463,7 +465,7 @@ void NocturneEQAudioProcessorEditor::resized(){
     undoButton.setBounds(b(471,132,76,28));
     redoButton.setBounds(b(553,132,76,28));
     bandPreset.setBounds(b(635,132,180,28));
-    learnButton.setBounds(b(825,132,100,28));
+    learnButton.setBounds(b(12,132,150,28));
 
     // Analyzer / graph action row follows the utility row.
     analyzer.setBounds(b(183,166,92,28));
@@ -598,10 +600,8 @@ void NocturneEQAudioProcessorEditor::timerCallback(){
     const bool learningNow=processor.isResonanceLearning();
     if (learningNow) {
         learningWasActive=true;
-        learnButton.setButtonText("STOP LEARN");
         footer.setText("AI EQ LEARN  |  LISTENING...",juce::dontSendNotification);
     } else {
-        learnButton.setButtonText("LEARN");
         if (learningWasActive) {
             learningWasActive=false;
             const int made=applyLearnedBands();

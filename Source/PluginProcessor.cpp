@@ -16,6 +16,7 @@ NocturneEQAudioProcessor::NocturneEQAudioProcessor()
  phaseMode=parameters.getRawParameterValue("phase_mode");
  for(int i=0;i<bandCount;++i){ auto& b=bands[(size_t)i]; b.enabled=parameters.getRawParameterValue(pid(i,"enabled")); b.frequency=parameters.getRawParameterValue(pid(i,"frequency")); b.gain=parameters.getRawParameterValue(pid(i,"gain")); b.q=parameters.getRawParameterValue(pid(i,"q")); b.type=parameters.getRawParameterValue(pid(i,"type")); b.channel=parameters.getRawParameterValue(pid(i,"channel")); b.slope=parameters.getRawParameterValue(pid(i,"slope")); b.dynamicEnabled=parameters.getRawParameterValue(pid(i,"dynamic")); b.threshold=parameters.getRawParameterValue(pid(i,"threshold")); b.range=parameters.getRawParameterValue(pid(i,"range")); b.attack=parameters.getRawParameterValue(pid(i,"attack")); b.release=parameters.getRawParameterValue(pid(i,"release")); }
  for(auto& v:spectrum) v.store(0.0f);
+ for(auto& preview : resonancePreviewEnabled) preview.store(false, std::memory_order_relaxed);
  mixHandle = NocturneMixRegistry::registerInstance();
 }
 juce::AudioProcessorValueTreeState::ParameterLayout NocturneEQAudioProcessor::createParameterLayout(){

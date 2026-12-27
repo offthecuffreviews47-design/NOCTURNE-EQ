@@ -141,10 +141,12 @@ void NocturneEQAudioProcessor::rebuildLinearPhaseKernel() noexcept {
  linearPhaseDirty.store(false,std::memory_order_relaxed);
 }
 void NocturneEQAudioProcessor::setResonanceLearning(bool enabled) noexcept {
-    if (enabled && !resonanceLearning.exchange(true, std::memory_order_relaxed))
+    if (enabled && !resonanceLearning.exchange(true, std::memory_order_relaxed)) {
+        resonanceAutoStopped.store(false, std::memory_order_relaxed);
         resonanceResetRequested.store(true, std::memory_order_relaxed);
-    else if (!enabled)
+    } else if (!enabled) {
         resonanceLearning.store(false, std::memory_order_relaxed);
+    }
 }
 void NocturneEQAudioProcessor::clearResonanceCandidates() noexcept {
     resonancePublishedCount.store(0, std::memory_order_release);
@@ -200,6 +202,7 @@ void NocturneEQAudioProcessor::analyseResonances() noexcept {
         resonanceFrequencySum.fill(0.0f);
         resonanceQSum.fill(0.0f);
         resonanceHitCount.fill(0);
+        resonanceAnalysisFrames = 0;
         resonancePublishedCount.store(0, std::memory_order_relaxed);
     }
     if (!resonanceLearning.load(std::memory_order_relaxed)) return;
@@ -264,6 +267,25 @@ void NocturneEQAudioProcessor::analyseResonances() noexcept {
         resonanceHitCount[index] = juce::jmin(100000, resonanceHitCount[index] + 1);
     }
     publishResonanceCandidates();
+
+    // Require two seconds of audio and three persistent candidates before
+    // completing early. A twelve-second ceiling prevents endless scans.
+    ++resonanceAnalysisFrames;
+    const int minimumFrames = juce::jmax(1, (int)std::ceil(currentSampleRate * 2.0 / 1024.0));
+    const int maximumFrames = juce::jmax(minimumFrames, (int)std::ceil(currentSampleRate * 12.0 / 1024.0));
+    int reliableCandidates = 0;
+    const int published = resonancePublishedCount.load(std::memory_order_relaxed);
+    for (int i = 0; i < published; ++i)
+        if (resonanceConfidencePublished[(size_t)i].load(std::memory_order_relaxed) >= 0.66f)
+            ++reliableCandidates;
+
+    if (resonanceAnalysisFrames >= minimumFrames && reliableCandidates >= 3) {
+        resonanceLearning.store(false, std::memory_order_relaxed);
+        resonanceAutoStopped.store(true, std::memory_order_relaxed);
+    } else if (resonanceAnalysisFrames >= maximumFrames) {
+        resonanceLearning.store(false, std::memory_order_relaxed);
+        resonanceAutoStopped.store(true, std::memory_order_relaxed);
+    }
 }
 void NocturneEQAudioProcessor::performAnalysis()noexcept{
  std::copy(analysisFifo.begin(),analysisFifo.end(),fftBuffer.begin());
